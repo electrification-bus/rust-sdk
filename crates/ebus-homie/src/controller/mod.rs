@@ -59,7 +59,7 @@ use key::{DevKey, KeyRef};
 use types::Slot;
 
 /// Retry backoff for a command the host could not hand to its client
-/// (client.py:155).
+/// (client.py:169).
 const RETRY_MIN_MS: u64 = 1_000;
 const RETRY_MAX_MS: u64 = 30_000;
 

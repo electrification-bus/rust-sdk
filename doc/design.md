@@ -268,7 +268,7 @@ Snapshots are copy-on-write: the driver republishes `Arc<Snapshot>` through a `w
 
 | Mode | Subscriptions |
 |---|---|
-| `Wildcard` (default) | `{domain}/5/+/$state` with domain `ebus` (framework.md:85, 378-363); `Domain::Any` uses `+/5/+/$state` (convention.md:161-162). Devices are keyed by (domain, id); `/set` goes to the device's own domain. |
+| `Wildcard` (default) | `{domain}/5/+/$state` with domain `ebus` (framework.md:85, 378-382); `Domain::Any` uses `+/5/+/$state` (convention.md:161-162). Devices are keyed by (domain, id); `/set` goes to the device's own domain. |
 | `Device(id)` | That device's `$state`, `$description`, `+/+`, `+/+/$target`, plus `{root}/$state` once its description names a `root` (convention.md:258-260). |
 | `Tree{root}` | The root unpaced, its descendants paced; each device's own `$state` is subscribed (convention.md:259-260). A device's declared children are reconciled when its `$state` changes to `ready` and when its description changes while it is `ready` (python homie.py:4915-4920, 5076-5085); removal is leaves-first with a visited set; a declared child removed by a zero-length `$state` that returns is re-adopted; a child another tracked parent already declares is not subscribed again. |
 

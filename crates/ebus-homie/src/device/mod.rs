@@ -50,7 +50,7 @@ use crate::topic::{self, TopicKind};
 use crate::{EBUS_DOMAIN, HOMIE_TOPIC_VERSION};
 use model::{Fp, Model, Slot};
 
-/// Retry backoff for a refused or failed subscription (client.py:155).
+/// Retry backoff for a refused or failed subscription (client.py:169).
 const RETRY_MIN_MS: u64 = 1_000;
 const RETRY_MAX_MS: u64 = 30_000;
 
@@ -1137,7 +1137,7 @@ impl Tree {
     }
 
     /// Deletes a retained value with a zero-length publish; a property with
-    /// no value publishes nothing (homie.py:1334-1336). On a `$target`
+    /// no value publishes nothing (homie.py:1491-1493). On a `$target`
     /// property, `$target` is cleared next.
     pub fn clear_value(&mut self, slot: SlotId) -> Result<Change, ValueError> {
         let s = self.m.slot_mut(slot).ok_or(ValueError::Gone)?;
@@ -1236,7 +1236,7 @@ impl Tree {
     }
 
     /// The root's state becomes `lost`, connected or not; while down the next
-    /// refresh publishes it (homie.py:2538-2541, 2563-2564).
+    /// refresh publishes it (homie.py:2839-2842, 2871-2872).
     pub fn declare_lost(&mut self) {
         self.set_state(self.m.root, DeviceState::Lost);
     }
