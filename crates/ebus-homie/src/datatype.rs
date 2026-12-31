@@ -564,8 +564,7 @@ const fn days_in_month(year: u32, month: u32) -> u32 {
 /// ordinal or week form, extended or basic (convention.md: DateTime). The
 /// grammar and calendar check follow the Python `_check_datetime_payload`
 /// (Python `datetime.date`, so year `0000` with a month is out of range). These
-/// ISO 8601-1 rules, which Python does not apply (python-sdk#110), give
-/// [`Problem::DatetimeRange`]:
+/// ISO 8601-1 rules give [`Problem::DatetimeRange`]:
 ///
 /// - hour `24` only as the end of a day: minutes and seconds absent or `00`,
 ///   and every digit of a decimal fraction `0` (`T24`, `T24:00`, `T24:00:00`,
@@ -1095,7 +1094,7 @@ pub fn decode_json(text: &str) -> Result<Value, Problem> {
 /// that rounding changed is returned in its rounded payload form; otherwise the
 /// payload text is returned unchanged. An `integer` that rounding takes outside
 /// the 64-bit range gives [`Problem::IntegerOutOf64Bit`] (convention.md:
-/// Integer); Python accepts it (python-sdk#110).
+/// Integer).
 #[cfg(feature = "alloc")]
 pub fn parse_set_payload(
     text: &str,
@@ -1931,7 +1930,7 @@ mod tests {
                 set("9223372036854775807", i, Some("0:1e30:1e20"), None),
                 text("0")
             );
-            // A rounded value outside 64 bits is rejected (python-sdk#110).
+            // A rounded value outside 64 bits is rejected.
             assert_eq!(
                 set(
                     "9223372036854775807",
@@ -2172,10 +2171,12 @@ mod tests {
                 }),
                 Ok(String::from("[0, -0.0]"))
             );
-            // Python accepts these (python-sdk#110); the convention does not.
             for t in ["[\"\\ud800\"]", "[\"\\udc00\"]", "[1e400]", "[-1e400]"] {
                 assert_eq!(json(t), Err(Problem::JsonInvalid), "{t}");
             }
+            // An integer outside `i64` and `u64`: the one json payload a
+            // rust-sdk publisher refuses and a python-sdk one republishes,
+            // because `serde_json::Value` cannot hold it (pyfmt::from_json).
             assert_eq!(json("[18446744073709551616]"), Err(Problem::JsonInvalid));
             assert_eq!(json("[-9223372036854775809]"), Err(Problem::JsonInvalid));
         }

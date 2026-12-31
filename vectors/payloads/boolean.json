@@ -2,7 +2,7 @@
   "$schema": "https://ebus.energy/schemas/conformance-vectors.json",
   "suite": "payloads/boolean",
   "version": "0.1",
-  "generator": "rust-sdk tools/gen_vectors.py from python-sdk 0.26.0",
+  "generator": "rust-sdk tools/gen_vectors.py from python-sdk 0.29.0",
   "cases": [
     {
       "id": "boolean-true",

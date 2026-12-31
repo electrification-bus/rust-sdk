@@ -2,11 +2,11 @@
   "$schema": "https://ebus.energy/schemas/conformance-vectors.json",
   "suite": "effective-state",
   "version": "0.1",
-  "generator": "rust-sdk tools/gen_vectors.py from python-sdk 0.26.0",
+  "generator": "rust-sdk tools/gen_vectors.py from python-sdk 0.29.0",
   "cases": [
     {
       "id": "effective-no-root-init",
-      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention; python-sdk#110 item 1: python-sdk also propagates a root's init, disconnected and sleeping",
+      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention",
       "input": {
         "has_root": false,
         "root_state": null,
@@ -18,7 +18,7 @@
     },
     {
       "id": "effective-no-root-ready",
-      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention; python-sdk#110 item 1: python-sdk also propagates a root's init, disconnected and sleeping",
+      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention",
       "input": {
         "has_root": false,
         "root_state": null,
@@ -30,7 +30,7 @@
     },
     {
       "id": "effective-no-root-disconnected",
-      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention; python-sdk#110 item 1: python-sdk also propagates a root's init, disconnected and sleeping",
+      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention",
       "input": {
         "has_root": false,
         "root_state": null,
@@ -42,7 +42,7 @@
     },
     {
       "id": "effective-no-root-sleeping",
-      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention; python-sdk#110 item 1: python-sdk also propagates a root's init, disconnected and sleeping",
+      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention",
       "input": {
         "has_root": false,
         "root_state": null,
@@ -54,7 +54,7 @@
     },
     {
       "id": "effective-no-root-lost",
-      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention; python-sdk#110 item 1: python-sdk also propagates a root's init, disconnected and sleeping",
+      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention",
       "input": {
         "has_root": false,
         "root_state": null,
@@ -66,7 +66,7 @@
     },
     {
       "id": "effective-root-init-own-init",
-      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention; python-sdk#110 item 1: python-sdk also propagates a root's init, disconnected and sleeping",
+      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention",
       "input": {
         "has_root": true,
         "root_state": "init",
@@ -78,7 +78,7 @@
     },
     {
       "id": "effective-root-init-own-ready",
-      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention; python-sdk#110 item 1: python-sdk also propagates a root's init, disconnected and sleeping",
+      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention",
       "input": {
         "has_root": true,
         "root_state": "init",
@@ -90,7 +90,7 @@
     },
     {
       "id": "effective-root-init-own-disconnected",
-      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention; python-sdk#110 item 1: python-sdk also propagates a root's init, disconnected and sleeping",
+      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention",
       "input": {
         "has_root": true,
         "root_state": "init",
@@ -102,7 +102,7 @@
     },
     {
       "id": "effective-root-init-own-sleeping",
-      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention; python-sdk#110 item 1: python-sdk also propagates a root's init, disconnected and sleeping",
+      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention",
       "input": {
         "has_root": true,
         "root_state": "init",
@@ -114,7 +114,7 @@
     },
     {
       "id": "effective-root-init-own-lost",
-      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention; python-sdk#110 item 1: python-sdk also propagates a root's init, disconnected and sleeping",
+      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention",
       "input": {
         "has_root": true,
         "root_state": "init",
@@ -126,7 +126,7 @@
     },
     {
       "id": "effective-root-ready-own-init",
-      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention; python-sdk#110 item 1: python-sdk also propagates a root's init, disconnected and sleeping",
+      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention",
       "input": {
         "has_root": true,
         "root_state": "ready",
@@ -138,7 +138,7 @@
     },
     {
       "id": "effective-root-ready-own-ready",
-      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention; python-sdk#110 item 1: python-sdk also propagates a root's init, disconnected and sleeping",
+      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention",
       "input": {
         "has_root": true,
         "root_state": "ready",
@@ -150,7 +150,7 @@
     },
     {
       "id": "effective-root-ready-own-disconnected",
-      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention; python-sdk#110 item 1: python-sdk also propagates a root's init, disconnected and sleeping",
+      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention",
       "input": {
         "has_root": true,
         "root_state": "ready",
@@ -162,7 +162,7 @@
     },
     {
       "id": "effective-root-ready-own-sleeping",
-      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention; python-sdk#110 item 1: python-sdk also propagates a root's init, disconnected and sleeping",
+      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention",
       "input": {
         "has_root": true,
         "root_state": "ready",
@@ -174,7 +174,7 @@
     },
     {
       "id": "effective-root-ready-own-lost",
-      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention; python-sdk#110 item 1: python-sdk also propagates a root's init, disconnected and sleeping",
+      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention",
       "input": {
         "has_root": true,
         "root_state": "ready",
@@ -186,7 +186,7 @@
     },
     {
       "id": "effective-root-disconnected-own-init",
-      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention; python-sdk#110 item 1: python-sdk also propagates a root's init, disconnected and sleeping",
+      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention",
       "input": {
         "has_root": true,
         "root_state": "disconnected",
@@ -198,7 +198,7 @@
     },
     {
       "id": "effective-root-disconnected-own-ready",
-      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention; python-sdk#110 item 1: python-sdk also propagates a root's init, disconnected and sleeping",
+      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention",
       "input": {
         "has_root": true,
         "root_state": "disconnected",
@@ -210,7 +210,7 @@
     },
     {
       "id": "effective-root-disconnected-own-disconnected",
-      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention; python-sdk#110 item 1: python-sdk also propagates a root's init, disconnected and sleeping",
+      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention",
       "input": {
         "has_root": true,
         "root_state": "disconnected",
@@ -222,7 +222,7 @@
     },
     {
       "id": "effective-root-disconnected-own-sleeping",
-      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention; python-sdk#110 item 1: python-sdk also propagates a root's init, disconnected and sleeping",
+      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention",
       "input": {
         "has_root": true,
         "root_state": "disconnected",
@@ -234,7 +234,7 @@
     },
     {
       "id": "effective-root-disconnected-own-lost",
-      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention; python-sdk#110 item 1: python-sdk also propagates a root's init, disconnected and sleeping",
+      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention",
       "input": {
         "has_root": true,
         "root_state": "disconnected",
@@ -246,7 +246,7 @@
     },
     {
       "id": "effective-root-sleeping-own-init",
-      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention; python-sdk#110 item 1: python-sdk also propagates a root's init, disconnected and sleeping",
+      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention",
       "input": {
         "has_root": true,
         "root_state": "sleeping",
@@ -258,7 +258,7 @@
     },
     {
       "id": "effective-root-sleeping-own-ready",
-      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention; python-sdk#110 item 1: python-sdk also propagates a root's init, disconnected and sleeping",
+      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention",
       "input": {
         "has_root": true,
         "root_state": "sleeping",
@@ -270,7 +270,7 @@
     },
     {
       "id": "effective-root-sleeping-own-disconnected",
-      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention; python-sdk#110 item 1: python-sdk also propagates a root's init, disconnected and sleeping",
+      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention",
       "input": {
         "has_root": true,
         "root_state": "sleeping",
@@ -282,7 +282,7 @@
     },
     {
       "id": "effective-root-sleeping-own-sleeping",
-      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention; python-sdk#110 item 1: python-sdk also propagates a root's init, disconnected and sleeping",
+      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention",
       "input": {
         "has_root": true,
         "root_state": "sleeping",
@@ -294,7 +294,7 @@
     },
     {
       "id": "effective-root-sleeping-own-lost",
-      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention; python-sdk#110 item 1: python-sdk also propagates a root's init, disconnected and sleeping",
+      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention",
       "input": {
         "has_root": true,
         "root_state": "sleeping",
@@ -306,7 +306,7 @@
     },
     {
       "id": "effective-root-lost-own-init",
-      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention; python-sdk#110 item 1: python-sdk also propagates a root's init, disconnected and sleeping",
+      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention",
       "input": {
         "has_root": true,
         "root_state": "lost",
@@ -318,7 +318,7 @@
     },
     {
       "id": "effective-root-lost-own-ready",
-      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention; python-sdk#110 item 1: python-sdk also propagates a root's init, disconnected and sleeping",
+      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention",
       "input": {
         "has_root": true,
         "root_state": "lost",
@@ -330,7 +330,7 @@
     },
     {
       "id": "effective-root-lost-own-disconnected",
-      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention; python-sdk#110 item 1: python-sdk also propagates a root's init, disconnected and sleeping",
+      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention",
       "input": {
         "has_root": true,
         "root_state": "lost",
@@ -342,7 +342,7 @@
     },
     {
       "id": "effective-root-lost-own-sleeping",
-      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention; python-sdk#110 item 1: python-sdk also propagates a root's init, disconnected and sleeping",
+      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention",
       "input": {
         "has_root": true,
         "root_state": "lost",
@@ -354,7 +354,7 @@
     },
     {
       "id": "effective-root-lost-own-lost",
-      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention; python-sdk#110 item 1: python-sdk also propagates a root's init, disconnected and sleeping",
+      "source": "homie-5:convention.md#device-hierarchy (convention.md:262-267), derived from the convention",
       "input": {
         "has_root": true,
         "root_state": "lost",

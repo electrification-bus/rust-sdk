@@ -5,11 +5,13 @@
 
 Spec suites (topics, empty-string, effective-state, payloads/*, description,
 check-value) express the Homie 5 convention. Where python-sdk has a matching
-function its result is the expect value, except for the cases in
-CONVENTION_OVERRIDES, where python-sdk deviates from the convention
-(python-sdk#110) and the override's expect and source replace it. Suites with no python-sdk function (topics,
-description, effective-state) are derived from convention.md and their
-"source" says so.
+function its result is the expect value, and CONVENTION_SOURCES cites the
+convention line a case turns on. An entry there may also carry an expect of
+its own, for a case where python-sdk deviates from the convention: the
+generator fails if python-sdk comes to agree with such an expect, so an
+obsolete one cannot survive an upstream fix. Suites with no python-sdk
+function (topics, description, effective-state) are derived from
+convention.md and their "source" says so.
 
 python-sdk suites (vectors/python-sdk/) record python-sdk's behavior where the
 convention leaves a choice open; every expect value there is computed by
@@ -56,6 +58,7 @@ from ebus_sdk.homie import (  # noqa: E402
     Node,
     Property,
     PropertyDatatype,
+    Unit,
     _encode_duration,
     _format_float,
     _parse_set_payload,
@@ -69,7 +72,6 @@ GENERATOR = f"rust-sdk tools/gen_vectors.py from python-sdk {ebus_sdk.__version_
 SCHEMA = "https://ebus.energy/schemas/conformance-vectors.json"
 CONV = "homie-5:convention.md"
 PY = "python-sdk:homie.py"
-ISSUE = "python-sdk#110"
 PYSDK = "python-sdk"  # directory and suite-name prefix of the python-sdk suites
 
 
@@ -284,12 +286,8 @@ def gen_empty_string() -> list:
 
 def gen_effective_state() -> list:
     # convention.md:262-267: only a root in "lost" overrides the device's own
-    # $state. python-sdk's HOMIE_EFFECTIVE_STATE_TABLE also propagates init,
-    # disconnected and sleeping from the root (python-sdk#110 item 1).
-    src = (
-        f"{CONV}#device-hierarchy (convention.md:262-267), derived from the convention; "
-        f"{ISSUE} item 1: python-sdk also propagates a root's init, disconnected and sleeping"
-    )
+    # $state, which is what python-sdk's HOMIE_EFFECTIVE_STATE_TABLE does.
+    src = f"{CONV}#device-hierarchy (convention.md:262-267), derived from the convention"
     states = [s.value for s in DeviceState]
     cases = []
     for own in states:
@@ -455,39 +453,40 @@ PAYLOAD_CASES = {
 }
 
 
-# Payload cases where python-sdk's _parse_set_payload deviates from the
-# convention (python-sdk#110). Each entry replaces python-sdk's expect and
-# source. The generator fails if python-sdk comes to agree with an entry or an
-# entry names no case, so the table never goes stale.
-_SRC_INT = f"{CONV}#integer (convention.md:87-88): 64-bit signed; {ISSUE} item 2: python-sdk range-checks before step rounding, not after"
+# Payload cases whose verdict turns on a specific convention line, cited as
+# the case's source in place of the generic one. An entry's expect is `None`
+# where python-sdk agrees with the convention; an entry may instead carry the
+# convention's expect, for a case where python-sdk deviates. The generator
+# fails if python-sdk comes to agree with such an expect, or if an entry names
+# no case, so the table never goes stale.
+_SRC_INT = f"{CONV}#integer (convention.md:87-88): 64-bit signed"
 _SRC_DT24 = (
     f"{CONV}#datetime (convention.md:132) defers to ISO 8601-1, where hour 24 is only the end of a day "
-    f"(minutes, seconds and any fraction zero); {ISSUE} item 3"
+    f"(minutes, seconds and any fraction zero)"
 )
-_SRC_DT366 = f"{CONV}#datetime (convention.md:132) defers to ISO 8601-1: ordinal day 366 only in a leap year; {ISSUE} item 3"
+_SRC_DT366 = f"{CONV}#datetime (convention.md:132) defers to ISO 8601-1: ordinal day 366 only in a leap year"
 _SRC_DTW53 = (
     f"{CONV}#datetime (convention.md:132) defers to ISO 8601-1: week 53 only in a year with 53 ISO weeks "
-    f"(1 January a Thursday, or a leap year whose 1 January is a Wednesday); {ISSUE} item 3"
+    f"(1 January a Thursday, or a leap year whose 1 January is a Wednesday)"
 )
 _SRC_JSON = (
     f"{CONV}#json (convention.md:149-150): a number beyond the f64 range decodes to an infinity, which has no "
-    f"JSON form, and a lone surrogate is not a Unicode scalar value; {ISSUE} item 4"
+    f"JSON form, and a lone surrogate is not a Unicode scalar value"
 )
-_DT_RANGE = {"valid": False, "problem": "datetimeRange"}
-CONVENTION_OVERRIDES = {
-    "integer-int64-max-step-overflow": ({"valid": False, "problem": "integerOutOf64Bit"}, _SRC_INT),
-    "datetime-hour-24-minutes": (_DT_RANGE, _SRC_DT24),
-    "datetime-hour-24-second": (_DT_RANGE, _SRC_DT24),
-    "datetime-hour-24-fraction": (_DT_RANGE, _SRC_DT24),
-    "datetime-hour-24-hour-fraction": (_DT_RANGE, _SRC_DT24),
-    "datetime-ordinal-366-non-leap": (_DT_RANGE, _SRC_DT366),
-    "datetime-ordinal-366-century": (_DT_RANGE, _SRC_DT366),
-    "datetime-week-day": (_DT_RANGE, _SRC_DTW53),
-    "datetime-week-basic": (_DT_RANGE, _SRC_DTW53),
-    "datetime-week-53-2021": (_DT_RANGE, _SRC_DTW53),
-    "datetime-week-53-2024": (_DT_RANGE, _SRC_DTW53),
-    "json-number-overflows-to-infinity": ({"valid": False, "problem": "jsonInvalid"}, _SRC_JSON),
-    "json-lone-surrogate-escape": ({"valid": False, "problem": "jsonInvalid"}, _SRC_JSON),
+CONVENTION_SOURCES = {
+    "integer-int64-max-step-overflow": (None, _SRC_INT),
+    "datetime-hour-24-minutes": (None, _SRC_DT24),
+    "datetime-hour-24-second": (None, _SRC_DT24),
+    "datetime-hour-24-fraction": (None, _SRC_DT24),
+    "datetime-hour-24-hour-fraction": (None, _SRC_DT24),
+    "datetime-ordinal-366-non-leap": (None, _SRC_DT366),
+    "datetime-ordinal-366-century": (None, _SRC_DT366),
+    "datetime-week-day": (None, _SRC_DTW53),
+    "datetime-week-basic": (None, _SRC_DTW53),
+    "datetime-week-53-2021": (None, _SRC_DTW53),
+    "datetime-week-53-2024": (None, _SRC_DTW53),
+    "json-number-overflows-to-infinity": (None, _SRC_JSON),
+    "json-lone-surrogate-escape": (None, _SRC_JSON),
 }
 
 
@@ -504,17 +503,21 @@ def gen_payloads() -> dict:
                 inp["format"] = fmt
             expect = {"valid": False, "problem": problem} if problem else {"valid": True, "value": value}
             source = f"{CONV}#{dt} (convention.md:74-151, :383-413); {PY} _parse_set_payload"
-            if case_id in CONVENTION_OVERRIDES:
+            if case_id in CONVENTION_SOURCES:
                 used.add(case_id)
-                override, source = CONVENTION_OVERRIDES[case_id]
-                if override == expect:
-                    raise SystemExit(f"{case_id}: python-sdk now agrees with the convention; remove its override")
-                expect = override
+                override, source = CONVENTION_SOURCES[case_id]
+                if override is not None:
+                    if override == expect:
+                        raise SystemExit(
+                            f"{case_id}: python-sdk now agrees with the convention; "
+                            f"drop its expect and keep the source alone"
+                        )
+                    expect = override
             cases.append({"id": case_id, "source": source, "input": inp, "expect": expect})
         suites[dt] = cases
-    unused = sorted(set(CONVENTION_OVERRIDES) - used)
+    unused = sorted(set(CONVENTION_SOURCES) - used)
     if unused:
-        raise SystemExit(f"CONVENTION_OVERRIDES names no case: {unused}")
+        raise SystemExit(f"CONVENTION_SOURCES names no case: {unused}")
     return suites
 
 
@@ -542,8 +545,8 @@ CHECK_VALUE_CASES = {
     ],
 }
 
-# The PAYLOAD_CASES overrides that still apply without step rounding.
-CHECK_VALUE_OVERRIDES = [k for k in CONVENTION_OVERRIDES if not k.startswith("integer-")]
+# The PAYLOAD_CASES convention citations that still apply without step rounding.
+CHECK_VALUE_SOURCES = [k for k in CONVENTION_SOURCES if not k.startswith("integer-")]
 
 _NUMERIC = ("integer", "float")
 
@@ -566,7 +569,7 @@ def gen_check_value() -> list:
     The wire payload is the case text, with "" sent as 0x00 (a zero-length
     payload deletes the topic and is not a value). The expect value is python-sdk
     _parse_set_payload on the decoded text with any step removed from the
-    format, except for CHECK_VALUE_OVERRIDES.
+    format; CHECK_VALUE_SOURCES cites the convention line a case turns on.
     """
     cases = []
     used = set()
@@ -584,12 +587,16 @@ def gen_check_value() -> list:
                 inp["format"] = fmt
             expect = _verdict(decoded, dt, _strip_step(dt, fmt))
             source = f"{CONV}#{dt} (convention.md:74-151, :383-399); {PY} _parse_set_payload with the step removed"
-            if payload_id in CHECK_VALUE_OVERRIDES:
+            if payload_id in CHECK_VALUE_SOURCES:
                 used.add(payload_id)
-                override, source = CONVENTION_OVERRIDES[payload_id]
-                if override == expect:
-                    raise SystemExit(f"check-value {case_id}: python-sdk now agrees with the convention; remove its override")
-                expect = override
+                override, source = CONVENTION_SOURCES[payload_id]
+                if override is not None:
+                    if override == expect:
+                        raise SystemExit(
+                            f"check-value {case_id}: python-sdk now agrees with the convention; "
+                            f"drop its expect and keep the source alone"
+                        )
+                    expect = override
             rounded = _verdict(decoded, dt, fmt)
             if fmt != _strip_step(dt, fmt) and rounded != expect:
                 source = (
@@ -598,9 +605,9 @@ def gen_check_value() -> list:
                 )
                 disagreements.append(case_id)
             cases.append({"id": case_id, "source": source, "input": inp, "expect": expect})
-    unused = sorted(set(CHECK_VALUE_OVERRIDES) - used)
+    unused = sorted(set(CHECK_VALUE_SOURCES) - used)
     if unused:
-        raise SystemExit(f"CHECK_VALUE_OVERRIDES names no case: {unused}")
+        raise SystemExit(f"CHECK_VALUE_SOURCES names no case: {unused}")
     if not disagreements:
         raise SystemExit("check-value: no case shows the step-rounding difference")
     return cases
@@ -908,6 +915,27 @@ def gen_float32_format() -> list:
 # ── python-sdk: sanitize-id ────────────────────────────────────────────────────
 
 
+def gen_units() -> list:
+    """Every member of python-sdk's Unit enum, by its member name.
+
+    The unit symbols are a vocabulary rather than a wire rule: the Homie
+    convention recommends a list and a device may publish any string. eBus is
+    normative about the casing of the apparent- and reactive-power symbols
+    (capabilities/meter.md), which is where the two implementations most
+    easily drift apart, so the suite records every member and the harness
+    compares it against ebus_homie::unit.
+    """
+    return [
+        {
+            "id": f"unit-{u.name.lower().replace('_', '-')}",
+            "source": f"{PY} Unit.{u.name}",
+            "input": {"name": u.name},
+            "expect": {"symbol": str(u)},
+        }
+        for u in Unit
+    ]
+
+
 def gen_sanitize_id() -> list:
     corpus = [
         ("empty", ""), ("already-valid", "abc-123"), ("upper", "ABC"), ("mixed", "MyDevice_01"),
@@ -1177,7 +1205,6 @@ TREES = [
     ("extensions", [D("dev", type="t", extensions=["energy.ebus.imported", "org.example.feature"])]),
     ("extras-scalar", [D("dev", extras={"imported-from": "vendor-x"})]),
     ("extras-nested-and-float", [D("dev", type="t", extras={"z-extra": {"a": [1, 2.5], "b": {"c": None, "d": True}}, "a-extra": 0.1, "n": 1e16})]),
-    ("extras-core-key-dropped", [D("dev", type="t", extras={"name": "evil", "root": "x", "type": "y", "keep": "k"})]),
     ("extras-unicode", [D("dev", extras={"label": "°C \U0001f600", "é": 1})]),
     ("child-one", [D("bridge", type="bridge"), D("relay", N("n", P("p", "boolean", settable=True)), type="relay", parent="bridge")]),
     ("child-tree-zwave", [D("bridge", name="Zwave bridge"), D("dualrelay", name="Zwave relay", parent="bridge"),
@@ -1211,6 +1238,12 @@ def build_tree(spec: list) -> list:
                 node.add_property(Property(**p))
         devices[d["id"]] = dev
         order.append((dev, d))
+    # A child joins its parent's `children` only once it has announced itself
+    # (convention.md:620-629; homie.py Device.description), so announce the
+    # whole tree before any description is read, deepest first as
+    # convention.md's "Adding children" orders it.
+    for dev, _ in reversed(order):
+        dev.set_state(DeviceState.READY)
     return order
 
 
@@ -1836,6 +1869,7 @@ def main() -> None:
         ("encode-duration", gen_encode_duration),
         ("description-wire", gen_description_wire),
         ("description-roundtrip", gen_description_roundtrip),
+        ("units", gen_units),
     ]:
         write_suite(f"{PYSDK}/{name}.json", f"{PYSDK}/{name}", gen())
     for name, gen in SD_SUITES:

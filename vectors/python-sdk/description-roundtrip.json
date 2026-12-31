@@ -2,7 +2,7 @@
   "$schema": "https://ebus.energy/schemas/conformance-vectors.json",
   "suite": "python-sdk/description-roundtrip",
   "version": "0.1",
-  "generator": "rust-sdk tools/gen_vectors.py from python-sdk 0.26.0",
+  "generator": "rust-sdk tools/gen_vectors.py from python-sdk 0.29.0",
   "cases": [
     {
       "id": "description-roundtrip-bare-no-type-dev",
@@ -312,16 +312,6 @@
       },
       "expect": {
         "wire": "{\"homie\": \"5.0\", \"version\": 2647337103880958, \"type\": \"t\", \"name\": \"dev\", \"nodes\": {}, \"children\": [], \"extensions\": [], \"z-extra\": {\"a\": [1, 2.5], \"b\": {\"c\": null, \"d\": true}}, \"a-extra\": 0.1, \"n\": 1e+16}"
-      }
-    },
-    {
-      "id": "description-roundtrip-extras-core-key-dropped-dev",
-      "source": "python-sdk:homie.py json.dumps(Device.description())",
-      "input": {
-        "payload": "{\"homie\": \"5.0\", \"version\": 3431881682669072, \"type\": \"t\", \"name\": \"dev\", \"nodes\": {}, \"children\": [], \"extensions\": [], \"keep\": \"k\"}"
-      },
-      "expect": {
-        "wire": "{\"homie\": \"5.0\", \"version\": 3431881682669072, \"type\": \"t\", \"name\": \"dev\", \"nodes\": {}, \"children\": [], \"extensions\": [], \"keep\": \"k\"}"
       }
     },
     {

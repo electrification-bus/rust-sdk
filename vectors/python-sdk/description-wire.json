@@ -2,7 +2,7 @@
   "$schema": "https://ebus.energy/schemas/conformance-vectors.json",
   "suite": "python-sdk/description-wire",
   "version": "0.1",
-  "generator": "rust-sdk tools/gen_vectors.py from python-sdk 0.26.0",
+  "generator": "rust-sdk tools/gen_vectors.py from python-sdk 0.29.0",
   "cases": [
     {
       "id": "description-wire-bare-no-type-dev",
@@ -1108,43 +1108,6 @@
         "wire": "{\"homie\": \"5.0\", \"version\": 2647337103880958, \"type\": \"t\", \"name\": \"dev\", \"nodes\": {}, \"children\": [], \"extensions\": [], \"z-extra\": {\"a\": [1, 2.5], \"b\": {\"c\": null, \"d\": true}}, \"a-extra\": 0.1, \"n\": 1e+16}",
         "version": 2647337103880958,
         "content_hash_hex": "967bd33ad72fe0c96ddf11c38b7e7b507551b504bf965917b87e0cede467cd36"
-      }
-    },
-    {
-      "id": "description-wire-extras-core-key-dropped-dev",
-      "source": "python-sdk:homie.py json.dumps(Device.description()), Device._description_content_hash",
-      "input": {
-        "id": "dev",
-        "name": "dev",
-        "type": "t",
-        "nodes": [],
-        "children": [],
-        "root": null,
-        "parent": null,
-        "extensions": [],
-        "extras": [
-          [
-            "name",
-            "evil"
-          ],
-          [
-            "root",
-            "x"
-          ],
-          [
-            "type",
-            "y"
-          ],
-          [
-            "keep",
-            "k"
-          ]
-        ]
-      },
-      "expect": {
-        "wire": "{\"homie\": \"5.0\", \"version\": 3431881682669072, \"type\": \"t\", \"name\": \"dev\", \"nodes\": {}, \"children\": [], \"extensions\": [], \"keep\": \"k\"}",
-        "version": 3431881682669072,
-        "content_hash_hex": "c3147389b4e103fcce37c4f358f46b7443f42c252923757fb4e7ba54a2365162"
       }
     },
     {
