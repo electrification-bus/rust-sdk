@@ -19,7 +19,7 @@ Every Rust block below is compiled as a doctest of `ebus-rumqttc` (`cargo test -
 | Observable model plus Homie twin (the proxy pattern) | The handle is the model: hand clones of `Property<T>` to your acquisition code |
 | `with device.state_transition():` | `DeviceHandle::reconfigure(\|h\| ..)`, one commit |
 | `GroupedPropertyDict.bulk_update()` | No call needed: values set between driver passes coalesce, and the latest is published once |
-| `device.stop()` | `DeviceHandle::shutdown(Shutdown::Announce).await` |
+| `device.stop()` | `DeviceHandle::shutdown(Shutdown::Announce).await`, then `Delivery::teardown()` for the verdict `stop()` returns |
 
 ### Observing a value
 
@@ -154,7 +154,7 @@ async fn add_circuit(handle: &DeviceHandle, root: DevIdx) -> Result<Property<f64
 }
 ```
 
-Like `state_transition()`, the commit publishes `init` and the changed descriptions, then the state. python-sdk always ends in `ready`, even after an exception; rust-sdk returns each device to the state it had (`ready` or `sleeping`), and an error inside the closure changes nothing.
+Like `state_transition()`, the commit publishes `init` and the changed descriptions, then the state. Both return each device to the state it had; python-sdk restores the prior state when it was `ready` or `sleeping` and otherwise leaves `$state` alone. The difference is what an exception leaves behind: python-sdk's `finally` publishes the partially applied change, while an error inside rust-sdk's closure changes nothing. A property added here gets its value within the commit through `ReconfigureHandles::set_value`, so `ready` is not re-announced ahead of it.
 
 ### Many values at once
 
@@ -179,7 +179,7 @@ fn update(circuits: &[Property<f64>], readings: &[f64]) {
 | `set_on_device_discovered_callback` | `Event::DeviceDiscovered` |
 | `set_on_device_state_changed_callback` | `Event::StateChanged` (`old: None` right after discovery) |
 | `set_on_description_received_callback` | `Event::DescriptionChanged` |
-| `set_on_property_changed_callback` | `Event::PropertyChanged`; `Event::PropertyEvent` for a `retained: false` property |
+| `set_on_property_changed_callback` | `Event::PropertyChanged`; `Event::PropertyEvent` for a `retained: false` property; `Event::PropertyCleared` where python-sdk reports a cleared value as `new_value=None` on the same callback, so a port that matches only `PropertyChanged` keeps a value the publisher has withdrawn |
 | `set_on_tree_ready_callback` | `Event::TreeComplete` |
 | `set_on_device_removed_callback` | `Event::DeviceRemoved` |
 | `set_on_disconnect_callback` | `Event::Link(Link::Down)` |
@@ -304,6 +304,8 @@ async fn stop(
 ```
 
 `Shutdown::Silent` drops the connection so the broker publishes the will; `Shutdown::Remove` clears every topic of the tree.
+
+On the bundled connection, `Announce` and `Remove` wait until every publish they handed over was written and acknowledged, bounded by `DeviceOptions::flush_timeout_ms` and cut short by a lost link, and then DISCONNECT. `shutdown` returns nothing; the outcome is `Delivery::teardown()`, which python-sdk 0.29.0 returns from `stop()` as an `Optional[bool]`: `Teardown::Landed` for its `True`, `NotLanded` for its `False`, and `NotApplicable` for its `None`. A caller that warns on a failed teardown tests for `NotLanded`, as a python caller tests `stop() is False`. A host that drives its own connection owns the flush and gets `NotApplicable`, python-sdk's answer for a caller-supplied transport.
 
 ## simple-span-controller
 
