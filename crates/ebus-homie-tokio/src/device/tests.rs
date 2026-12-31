@@ -219,6 +219,34 @@ async fn values_set_while_down_go_out_once_in_the_refresh() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_property_added_with_a_value_publishes_it_before_the_prior_state() {
+    let built = build(TreeConfig::default());
+    let n = built.n;
+    let mut fake = Fake::start(built.b, DeviceOptions::default());
+    fake.up().await;
+    let added = fake
+        .handle
+        .reconfigure(move |h| {
+            let q = h.property::<i64>(n, "q", PropSpec::new())?;
+            h.set_value(&q, 7).expect("a fresh value");
+            Ok(q)
+        })
+        .await
+        .expect("commit");
+    settle().await;
+    assert_eq!(
+        fake.cmds(),
+        [
+            "ebus/5/r/$state=init",
+            "ebus/5/r/$description=desc",
+            "ebus/5/r/n/q=7",
+            "ebus/5/r/$state=ready",
+        ]
+    );
+    assert_eq!(added.get(), Some(7));
+}
+
+#[tokio::test(start_paused = true)]
 async fn a_json_properties_schema_reaches_the_handler_unchecked() {
     const SCHEMA: &str = r#"{"type":"object","required":["mode"]}"#;
     let mut b = TreeBuilder::new(TreeConfig::default(), "r", DeviceSpec::default()).expect("b");

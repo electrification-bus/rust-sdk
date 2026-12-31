@@ -304,7 +304,7 @@ pub struct Tree {
 
 /// Bytes a slot's payload buffer starts with: the longest `integer` or
 /// `float` payload is 24.
-const PAYLOAD_ROOM: usize = 24;
+pub(in crate::device) const PAYLOAD_ROOM: usize = 24;
 
 /// What a value is checked against before it is published: the property's
 /// datatype, `$format` range, enum values and color types. A copy, for
@@ -423,7 +423,10 @@ impl TreeBuilder {
     /// The model, for adding children, nodes and properties. A refused change
     /// changes nothing; there is no rollback of earlier ones.
     pub fn edit(&mut self) -> Reconfigure<'_> {
-        Reconfigure { m: &mut self.m }
+        Reconfigure {
+            m: &mut self.m,
+            scratch: String::new(),
+        }
     }
 
     /// The check a property's values pass.
@@ -1301,8 +1304,9 @@ impl Tree {
     /// rolls everything back. While up, the commit publishes (convention.md:
     /// 207, 613-641): new children's `/set` SUBSCRIBE and their `init`,
     /// description and states; then each changed device's `init` (when
-    /// `ready` or `sleeping`), description and the clears of removed
-    /// properties, then its state; then each removed subtree's clears, leaves
+    /// `ready` or `sleeping`), description, the clears of removed
+    /// properties and the values [`Reconfigure::set_value`] set in this
+    /// commit, then its state; then each removed subtree's clears, leaves
     /// first, and one UNSUBSCRIBE. While down only the model changes; the
     /// next refresh publishes it.
     pub fn reconfigure<R>(
@@ -1311,7 +1315,10 @@ impl Tree {
     ) -> Result<R, BuildError> {
         let backup = self.m.clone();
         self.m.begin();
-        let r = f(&mut Reconfigure { m: &mut self.m });
+        let r = f(&mut Reconfigure {
+            m: &mut self.m,
+            scratch: String::new(),
+        });
         let r = match r {
             Ok(r) => r,
             Err(e) => {
@@ -1336,6 +1343,7 @@ impl Tree {
         let added: BTreeSet<u16> = self.m.added.iter().copied().collect();
         let removed = core::mem::take(&mut self.m.removed);
         let removed_slots = core::mem::take(&mut self.m.removed_slots);
+        let value_set = core::mem::take(&mut self.m.value_set);
         self.m.begin();
 
         let order = self.m.preorder();
@@ -1393,6 +1401,19 @@ impl Tree {
                 .collect();
             for t in clears {
                 self.issue_clear(t);
+            }
+            // A value `Reconfigure::set_value` gave a property of a device
+            // that is already announced: published here, after the
+            // `$description` that declares it and before the `$state` that
+            // vouches for it (convention.md:279).
+            let fresh: Vec<u32> = self
+                .m
+                .dev_slots(d)
+                .into_iter()
+                .filter(|s| value_set.contains(s))
+                .collect();
+            for s in fresh {
+                self.push_slot_refresh(s);
             }
         }
         for d in self
@@ -1936,7 +1957,7 @@ struct Limits<'a> {
 
 /// Validates `v` for the slot (finite, `$format` range, enum and color
 /// membership) and returns its fingerprint.
-fn check(s: &Slot, v: ValueRef<'_>) -> Result<Fp, ValueError> {
+pub(in crate::device) fn check(s: &Slot, v: ValueRef<'_>) -> Result<Fp, ValueError> {
     check_limits(
         &Limits {
             datatype: s.datatype,
@@ -2003,7 +2024,11 @@ fn check_limits(s: &Limits<'_>, v: ValueRef<'_>) -> Result<Fp, ValueError> {
 }
 
 /// Encodes an already checked `v` into `out`.
-fn write_value(out: &mut String, s: &Slot, v: ValueRef<'_>) -> Result<(), ValueError> {
+pub(in crate::device) fn write_value(
+    out: &mut String,
+    s: &Slot,
+    v: ValueRef<'_>,
+) -> Result<(), ValueError> {
     match v {
         ValueRef::Integer(i) => datatype::write_integer(out, i),
         ValueRef::Float(x) => datatype::write_float(out, x).map_err(|_| ValueError::NotFinite)?,

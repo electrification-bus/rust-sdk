@@ -901,6 +901,37 @@ impl<'b> ReconfigureHandles<'_, 'b> {
         add_slot::<T>(self.core, self.reg, node, id, spec, false).map(|(p, _)| p)
     }
 
+    /// Gives a property its value within the commit, so the commit
+    /// publishes it after the `$description` that declares it and before the
+    /// `$state` that vouches for it.
+    ///
+    /// A property added to a device that is already announced otherwise gets
+    /// its value from [`Property::set`] once the commit has returned, which
+    /// puts the value behind `$state=ready`; the convention defines `ready`
+    /// as the state in which a device has sent its properties "and their
+    /// values" (convention.md:279).
+    ///
+    /// ```no_run
+    /// # use ebus_homie_tokio::device::{NodeIdx, PropSpec, ReconfigureHandles};
+    /// # fn add(h: &mut ReconfigureHandles<'_, '_>, node: NodeIdx)
+    /// #     -> Result<(), Box<dyn std::error::Error>> {
+    /// let watts = h.property::<f64>(node, "active-power", PropSpec::new().unit("W"))?;
+    /// h.set_value(&watts, 0.0)?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn set_value<T: HomieValue + Send + Sync>(
+        &mut self,
+        prop: &Property<T>,
+        v: T,
+    ) -> Result<(), ValueError> {
+        self.core.set_value(prop.slot(), v.as_value())?;
+        // The tree holds the value now, so the handle's own view has to as
+        // well: `Property::get` reads the handle, not the tree.
+        prop.s.value.send_replace(Some(v));
+        Ok(())
+    }
+
     /// Adds a settable retained property and returns its handle.
     pub fn settable<T: HomieValue + Send + Sync>(
         &mut self,

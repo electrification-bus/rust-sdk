@@ -592,6 +592,7 @@ impl TreeBuilder {
     pub fn set_receipts(&mut self, on: bool);
     pub fn finish(self) -> Result<Tree, BuildError>;
     // Reads: config, root, value_check(slot), topic(slot); Reconfigure also has value_check and topic
+    // Reconfigure::set_value(slot, v) gives a property its value within the commit
 }
 /// The checks set_value and emit run first, for a handle to run on its own thread.
 pub struct ValueCheck;
@@ -677,7 +678,8 @@ impl DeviceHandle {
 /// Wraps the core `Reconfigure` and registers each typed handle with the driver at commit.
 pub struct ReconfigureHandles<'a, 'b>; // &'a mut Reconfigure<'b>: the core commit's lifetime is its own
 impl<'b> ReconfigureHandles<'_, 'b> {
-    pub fn core(&mut self) -> &mut Reconfigure<'b>; // add_child, add_node, remove_*, set_format, set_unit, set_name
+    pub fn core(&mut self) -> &mut Reconfigure<'b>; // add_child, add_node, remove_*, set_format, set_unit, set_name, set_value
+    pub fn set_value<T: HomieValue + Send + Sync>(&mut self, prop: &Property<T>, v: T) -> Result<(), ValueError>;
     pub fn property<T: HomieValue + Send + Sync>(&mut self, node: NodeIdx, id: &str, spec: PropSpec) -> Result<Property<T>, BuildError>;
     pub fn settable<T: HomieValue + Send + Sync>(&mut self, node: NodeIdx, id: &str, spec: PropSpec) -> Result<Settable<T>, BuildError>;
     pub fn event<T: HomieValue + Send + Sync>(&mut self, node: NodeIdx, id: &str, spec: PropSpec) -> Result<Event<T>, BuildError>;

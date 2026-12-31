@@ -981,6 +981,58 @@ fn property_added_while_ready() {
 }
 
 #[test]
+fn a_property_added_with_a_value_publishes_it_before_the_prior_state() {
+    let mut h = H::up_drained(cfg());
+    let n = h.n;
+    h.t.reconfigure(|r| {
+        let q = r.add_typed::<i64>(n, "q", PropSpec::new())?;
+        r.set_value(q, ValueRef::Integer(7)).expect("a fresh value");
+        Ok(q)
+    })
+    .expect("add");
+    // `ready` is the state in which a device has sent its properties "and
+    // their values" (convention.md:279), so the value comes first.
+    assert_eq!(
+        h.drain(),
+        [
+            "ebus/5/r/$state=init",
+            "ebus/5/r/$description=desc",
+            "ebus/5/r/n/q=7",
+            "ebus/5/r/$state=ready"
+        ]
+    );
+}
+
+#[test]
+fn a_value_set_in_a_commit_is_refused_as_set_value_refuses() {
+    let mut h = H::up_drained(cfg());
+    let n = h.n;
+    h.t.reconfigure(|r| {
+        let pct = r.add_typed::<i64>(n, "pct", PropSpec::new().format("0:100"))?;
+        assert_eq!(
+            r.set_value(pct, ValueRef::Integer(101)),
+            Err(ValueError::OutOfRange)
+        );
+        let ev = r.add_typed::<i64>(n, "ev", PropSpec::new().retained(false))?;
+        assert_eq!(
+            r.set_value(ev, ValueRef::Integer(1)),
+            Err(ValueError::IsEvent)
+        );
+        Ok(())
+    })
+    .expect("the commit itself stands");
+    assert_eq!(
+        h.drain(),
+        [
+            "ebus/5/r/$state=init",
+            "ebus/5/r/$description=desc",
+            "ebus/5/r/$state=ready"
+        ],
+        "a refused value publishes nothing"
+    );
+}
+
+#[test]
 fn property_removed_while_sleeping_clears_it() {
     let mut h = H::up_drained(cfg());
     let (r, p) = (h.t.root(), h.p);
