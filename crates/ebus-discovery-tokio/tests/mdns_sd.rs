@@ -524,3 +524,52 @@ async fn an_ipv6_only_resolution_asks_for_the_ipv4_address() {
     let _ = broker_host.shutdown();
     let _ = a_only.shutdown();
 }
+
+/// The loopback addresses this host has, which an `interfaces` list may name
+/// in place of `lo`/`lo0`.
+fn loopback_addrs() -> Vec<String> {
+    if_addrs::get_if_addrs()
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|i| is_loopback_interface(&i.name, i.ip()))
+        .map(|i| i.ip().to_string())
+        .collect()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_interface_selected_by_address_advertises_on_it() {
+    let _serial = SERIAL.lock().await;
+    if !loopback_multicast() {
+        return;
+    }
+    let addrs = loopback_addrs();
+    if addrs.is_empty() {
+        support::skip("no loopback address to select by");
+        return;
+    }
+    let mut opts = MdnsSdOptions::default();
+    opts.interfaces = addrs;
+    let by_address = Mdns::mdns_sd(opts).expect("the loopback addresses are present");
+
+    let id = run_id();
+    let name = format!("addr-{id}");
+    let host = format!("ebus-test-addr-{id}");
+    let adv = advertise(
+        &by_address,
+        broker_ad(&name, BrokerType::Mqtt, 18841),
+        own(&host),
+    )
+    .await
+    .unwrap();
+    established(&adv, &name).await;
+
+    // A second daemon, selecting the same interfaces by name, hears it.
+    let all = list_brokers(&mdns(), &BrokerConfig::default(), Duration::from_secs(4))
+        .await
+        .unwrap();
+    assert!(
+        all.iter()
+            .any(|e| e.instance.as_deref() == Some(name.as_str()) && e.port == 18841),
+        "{all:?}"
+    );
+}

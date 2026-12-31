@@ -57,8 +57,15 @@ pub struct MdnsSdOptions {
     /// True: the loopback interfaces alone, for tests within one host.
     /// False (the default): every interface but loopback.
     pub loopback: bool,
-    /// When not empty, the interfaces with these names alone, in place of
-    /// the choice `loopback` makes; python's `interfaces=` list of names.
+    /// When not empty, these interfaces alone, in place of the choice
+    /// `loopback` makes; python's `interfaces=` list. An entry that parses
+    /// as an IP address selects the interface holding that address and no
+    /// other address of it; any other entry is a name, and selects every
+    /// address of that interface.
+    ///
+    /// [`Mdns::mdns_sd`] returns [`Error::NoSuchInterface`] when an entry
+    /// matches no interface this host has, rather than selecting nothing and
+    /// advertising nowhere.
     pub interfaces: Vec<String>,
 }
 

@@ -6,10 +6,12 @@ All notable changes to `rust-sdk` are recorded here. Format follows [Keep a Chan
 
 ### Changed
 
+- `Mdns::mdns_sd` refuses an `MdnsSdOptions::interfaces` entry that matches no present interface, with the new `Error::NoSuchInterface` and `reason=noSelectedInterface`, before the daemon binds a socket. Such a selection left mdns-sd with an empty interface set, on which it announced nothing and reported nothing, so the host advertised on no interface at all and `Advertiser::state` stayed `Registering` with no error and no log line naming the selection.
 - `DeviceOptions::flush_timeout_ms` defaults to 5000, matching python-sdk's `flush_timeout`. It was 2000, which on a loaded broker could cut a large tree's removal short before the clean DISCONNECT.
 
 ### Added
 
+- `MdnsSdOptions::interfaces` accepts interface addresses as well as names, as python-service-discovery's `interfaces=` does: an entry that parses as an IP address selects the interface holding that address and no other address of it.
 - `Delivery`, on `RunningDevice::delivery` and `RunningPair::delivery`: `drained(timeout)` waits until every publish handed to rumqttc was written and acknowledged, so a caller can land a batch of retained values before it reports itself ready, and `teardown()` says whether the teardown's publishes reached the broker, as python-sdk 0.29.0's `stop()` does. `Teardown::Landed` means the backlog emptied while the link was up, `NotLanded` that the link went down or `DeviceOptions::flush_timeout_ms` passed first, and `NotApplicable` that there was nothing to confirm (`Shutdown::Silent`, `DeviceHandle::abort`, or a driver that ended without a shutdown). An incomplete drain logs `reason=flushTimeout` with what was still outstanding, or `reason=drainIncomplete,problem=linkDown`.
 
 ## [0.1.1] - 2026-10-12

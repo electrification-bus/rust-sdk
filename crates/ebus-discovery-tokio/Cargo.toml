@@ -21,7 +21,7 @@ default = []
 # The Avahi backend over D-Bus; compiles only on Linux.
 avahi = ["dep:zbus"]
 # The mdns-sd backend: its own responder thread and sockets.
-mdns-sd = ["dep:mdns-sd", "dep:gethostname"]
+mdns-sd = ["dep:mdns-sd", "dep:gethostname", "dep:if-addrs"]
 
 [dependencies]
 ebus-discovery = { workspace = true, features = ["std", "log"] }
@@ -29,12 +29,16 @@ log = { version = "0.4", default-features = false }
 tokio = { version = "1.36", default-features = false, features = ["sync", "time", "macros", "rt"] }
 mdns-sd = { version = "0.21.4", default-features = false, features = ["async"], optional = true }
 gethostname = { version = "1", optional = true }
+# The version mdns-sd 0.21 resolves, so the selection check sees the same
+# interfaces its daemon does.
+if-addrs = { version = "0.15", optional = true }
 
 # zbus 5.14 onward declares rust-version 1.87.
 [target.'cfg(target_os = "linux")'.dependencies]
 zbus = { version = "5.13", default-features = false, features = ["tokio"], optional = true }
 
 [dev-dependencies]
+if-addrs = "0.15"
 serde_json = "1.0.100"
 tokio = { version = "1.36", default-features = false, features = ["sync", "time", "macros", "rt", "rt-multi-thread", "test-util", "process"] }
 

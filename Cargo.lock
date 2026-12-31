@@ -226,6 +226,7 @@ version = "0.1.1"
 dependencies = [
  "ebus-discovery",
  "gethostname",
+ "if-addrs",
  "log",
  "mdns-sd",
  "serde_json",
