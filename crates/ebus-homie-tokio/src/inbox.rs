@@ -263,7 +263,12 @@ impl Inbox {
         true
     }
 
-    /// Reports a CONNACK. Never dropped. From a clean-session one on, with
+    /// Reports a CONNACK: every one, not only the first. A device-role
+    /// entity MUST republish its full retained representation on every
+    /// successful broker connection (framework requirement 15), and this call
+    /// is what makes it do so, whatever `session_present` says.
+    ///
+    /// Never dropped. From a clean-session one on, with
     /// `link_up_discards_queued` set, [`Commands`](crate::Commands) skips
     /// every SUBSCRIBE the controller queued before handling it.
     pub fn connected(&self, session_present: bool) {

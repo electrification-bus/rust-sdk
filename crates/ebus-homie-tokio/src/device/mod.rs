@@ -436,6 +436,14 @@ fn driver<R: driver::Roles>(
 
 /// Builds the tree and the pieces that drive it. Nothing runs until the host
 /// spawns [`DeviceDriver::run`].
+///
+/// The host takes on the connection obligations this module's
+/// [Bring your own connection](self#bring-your-own-connection) list sets out,
+/// which the signature does not state. Item 2 is the one a tree cannot do
+/// without: forward *every* CONNACK through [`Inbox::connected`], not only
+/// the first, because a device-role entity MUST republish its full retained
+/// representation on every successful broker connection (framework
+/// requirement 15), and that refresh is what the forwarded CONNACK triggers.
 pub fn attach_device(tree: TreeBuilder, opts: DeviceOptions) -> Result<AttachedDevice, BuildError> {
     let (tree, parts) = tree.finish(&opts)?;
     let last_will = tree.last_will();
@@ -453,6 +461,9 @@ pub fn attach_device(tree: TreeBuilder, opts: DeviceOptions) -> Result<AttachedD
 /// Builds the tree, a controller for `config`, and the pieces that drive
 /// both on one connection. `config.link_up_discards_queued` is set from
 /// `opts`. Nothing runs until the host spawns [`PairDriver::run`].
+///
+/// The host takes on the same connection obligations as under
+/// [`attach_device`], including forwarding every CONNACK.
 pub fn attach_pair(
     tree: TreeBuilder,
     mut config: Config,
