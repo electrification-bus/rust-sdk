@@ -55,13 +55,18 @@ jobs:
       # which start their own broker on a free port and are skipped when the
       # binary is absent. The Ubuntu package ships an AppArmor profile that
       # confines mosquitto to its own directories, so it cannot read a config
-      # the harnesses write to the temp directory; complain mode logs instead
-      # of denying.
+      # the harnesses write to the temp directory: the kernel log shows
+      # `apparmor="DENIED" operation="open" profile="mosquitto"` for it.
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y mosquitto apparmor-utils
-          sudo aa-complain /etc/apparmor.d/usr.sbin.mosquitto || true
+          sudo apt-get install -y mosquitto
+          # The profile is named `mosquitto` in the audit log; find the file
+          # that declares it rather than assuming where the package puts it,
+          # and unload it. apparmor_parser is in the base apparmor package.
+          prof="$(sudo grep -rl '^profile mosquitto\|^/usr/sbin/mosquitto' /etc/apparmor.d/ | head -1)"
+          echo "apparmor profile: ${prof:-none found}"
+          if [ -n "$prof" ]; then sudo apparmor_parser -R "$prof"; fi
       # Proves that, rather than assuming it: a broker started from a config
       # in the temp directory, as every harness starts one.
       - if: runner.os == 'Linux'
@@ -146,8 +151,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - run: |
           sudo apt-get update
-          sudo apt-get install -y dbus avahi-daemon mosquitto apparmor-utils
-          sudo aa-complain /etc/apparmor.d/usr.sbin.mosquitto || true
+          sudo apt-get install -y dbus avahi-daemon mosquitto
+          prof="$(sudo grep -rl '^profile mosquitto\|^/usr/sbin/mosquitto' /etc/apparmor.d/ | head -1)"
+          echo "apparmor profile: ${prof:-none found}"
+          if [ -n "$prof" ]; then sudo apparmor_parser -R "$prof"; fi
       - run: sudo systemctl start dbus.service avahi-daemon.service && avahi-daemon --check
       - name: ebus0
         run: |
