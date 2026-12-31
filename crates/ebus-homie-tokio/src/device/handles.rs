@@ -243,6 +243,22 @@ impl<T: HomieValue + Send + Sync> Property<T> {
         self.s.id
     }
 
+    /// The property's effective `$format`, or `None` when it has none or
+    /// the property was removed.
+    ///
+    /// On a `json` property this is the JSON Schema the device advertises as
+    /// its control surface. The SDK checks a `/set` for JSON well-formedness
+    /// and for an array or object (convention.md:395), and does not check it
+    /// against this schema: a handler that needs the schema enforced
+    /// validates [`SetRequest::value`] against it and
+    /// [`reject`](SetRequest::reject)s what it forbids.
+    pub fn format(&self) -> Option<String> {
+        self.s
+            .with_check(|c| c.format().map(str::to_owned))
+            .ok()
+            .flatten()
+    }
+
     /// The value last set, or `None`.
     pub fn get(&self) -> Option<T> {
         self.s.value.borrow().clone()
@@ -295,6 +311,11 @@ impl<T: HomieValue + Send + Sync> Settable<T> {
     /// As [`Property::clear`].
     pub fn clear(&self) -> Result<(), ValueError> {
         self.prop.clear()
+    }
+
+    /// As [`Property::format`].
+    pub fn format(&self) -> Option<String> {
+        self.prop.format()
     }
 
     /// The value last set, or `None`.
@@ -389,6 +410,13 @@ impl<T: HomieValue + Send + Sync> SetRequest<T> {
     /// The value, checked and step-rounded.
     pub fn value(&self) -> &T {
         &self.value
+    }
+
+    /// As [`Property::format`]: the property's `$format`, which on a `json`
+    /// property is the JSON Schema a handler enforcing its own control
+    /// surface validates against.
+    pub fn format(&self) -> Option<String> {
+        self.prop.format()
     }
 
     /// The payload as received.

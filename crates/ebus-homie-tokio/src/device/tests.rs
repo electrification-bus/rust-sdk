@@ -219,6 +219,39 @@ async fn values_set_while_down_go_out_once_in_the_refresh() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_json_properties_schema_reaches_the_handler_unchecked() {
+    const SCHEMA: &str = r#"{"type":"object","required":["mode"]}"#;
+    let mut b = TreeBuilder::new(TreeConfig::default(), "r", DeviceSpec::default()).expect("b");
+    let n = b.node(b.root(), "n", NodeSpec::default()).expect("n");
+    let policy = b
+        .settable::<ebus_homie::serde_json::Value>(n, "policy", PropSpec::new().format(SCHEMA))
+        .expect("policy");
+    // The schema the device advertises is readable from every handle that
+    // could enforce it, since the SDK does not.
+    assert_eq!(policy.format().as_deref(), Some(SCHEMA));
+    assert_eq!(policy.property().format().as_deref(), Some(SCHEMA));
+
+    let mut fake = Fake::start(b, DeviceOptions::default());
+    fake.up().await;
+    let mut policy = policy;
+    // An object the schema forbids: the SDK checks only that it is an object
+    // (convention.md:395), so the handler is the one that can refuse it.
+    fake.set("ebus/5/r/n/policy/set", r#"{"level":1}"#);
+    settle().await;
+    let req = policy
+        .try_next_set()
+        .expect("an off-schema object still reaches the handler");
+    assert_eq!(req.format().as_deref(), Some(SCHEMA));
+    req.reject("mode is required");
+    settle().await;
+    assert_eq!(
+        fake.cmds(),
+        Vec::<String>::new(),
+        "a refusal publishes nothing"
+    );
+}
+
+#[tokio::test(start_paused = true)]
 async fn invalid_values_are_refused_on_the_callers_thread() {
     let mut b = TreeBuilder::new(TreeConfig::default(), "r", DeviceSpec::default()).expect("b");
     let n = b.node(b.root(), "n", NodeSpec::default()).expect("n");

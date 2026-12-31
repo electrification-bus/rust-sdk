@@ -65,6 +65,27 @@ fn switch_relay(on: bool) -> Result<bool, &'static str> {
 
 The request is checked against the property's `$format` and step-rounded before it reaches you. It is a value you own, so the handler can await I/O before it answers. `accept()` sets the property to the requested value (on a property with `$target`, it publishes `$target` and leaves the value to `set`), `accept_as(v)` to the value the device reached, and `reject` publishes nothing.
 
+On a `json` property the check is JSON well-formedness and an array or object (convention.md:395); the JSON Schema in `$format` is not checked against the value. python-sdk checks it when the optional `jsonschema` package is installed, through the `ebus-sdk[validation]` extra, and without that extra it also forwards an off-schema command to the callback. A handler that needs its advertised control surface enforced, as `flex/request` and `shed/policy` are built on it, reads the schema from `SetRequest::format` and rejects what it forbids:
+
+```rust,no_run
+use ebus_rumqttc::ebus_homie_tokio::device::SetRequest;
+
+fn apply_policy(req: SetRequest<String>) {
+    let Some(schema) = req.format() else {
+        req.reject("no control surface is advertised");
+        return;
+    };
+    match check_against(req.value(), &schema) {
+        Ok(()) => req.accept(),
+        Err(why) => req.reject(&why),
+    }
+}
+
+fn check_against(_value: &str, _schema: &str) -> Result<(), String> {
+    Ok(())
+}
+```
+
 ### Property or event
 
 ```rust,no_run
