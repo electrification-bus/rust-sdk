@@ -268,7 +268,7 @@ Snapshots are copy-on-write: the driver republishes `Arc<Snapshot>` through a `w
 
 | Mode | Subscriptions |
 |---|---|
-| `Wildcard` (default) | `{domain}/5/+/$state` with domain `ebus` (framework.md:85, 359-363); `Domain::Any` uses `+/5/+/$state` (convention.md:161-162). Devices are keyed by (domain, id); `/set` goes to the device's own domain. |
+| `Wildcard` (default) | `{domain}/5/+/$state` with domain `ebus` (framework.md:85, 378-382); `Domain::Any` uses `+/5/+/$state` (convention.md:161-162). Devices are keyed by (domain, id); `/set` goes to the device's own domain. |
 | `Device(id)` | That device's `$state`, `$description`, `+/+`, `+/+/$target`, plus `{root}/$state` once its description names a `root` (convention.md:258-260). |
 | `Tree{root}` | The root unpaced, its descendants paced; each device's own `$state` is subscribed (convention.md:259-260). A device's declared children are reconciled when its `$state` changes to `ready` and when its description changes while it is `ready` (python homie.py:4522-4527, 4678-4687); removal is leaves-first with a visited set; a declared child removed by a zero-length `$state` that returns is re-adopted; a child another tracked parent already declares is not subscribed again. |
 
@@ -325,7 +325,7 @@ Ported from homie.py:4317-4422. Each awaiting or draining device has a deadline 
 
 ### Effective state
 
-`state::effective_state` decides: only a root in `lost` overrides its tree (convention.md:262-267, 284; framework.md:419). When a root's state changes, `EffectiveStateChanged` fires for every descendant whose effective state flips.
+`state::effective_state` decides: only a root in `lost` overrides its tree (convention.md:262-267, 284; framework.md:438). When a root's state changes, `EffectiveStateChanged` fires for every descendant whose effective state flips.
 
 ### `/set` and `$broadcast`
 
@@ -452,7 +452,7 @@ The transport is MQTT over TCP, or TLS through rumqttc's rustls support (MQTTS);
 
 ### Shape
 
-The device role is a sans-IO state machine, `ebus_homie::device::Tree` (alloc), with the controller's shape: `handle_*` in, `poll_*` out, time from the caller. One `Tree` owns one root device and its descendants, because one connection carries one will (convention.md:56-58) and children share the root's connection (framework.md:419). A process publishing several roots runs one `Tree` and one connection per root. In the first release a driver serves one `Tree`, so each root keeps its own driver, connection and will.
+The device role is a sans-IO state machine, `ebus_homie::device::Tree` (alloc), with the controller's shape: `handle_*` in, `poll_*` out, time from the caller. One `Tree` owns one root device and its descendants, because one connection carries one will (convention.md:56-58) and children share the root's connection (framework.md:438). A process publishing several roots runs one `Tree` and one connection per root. In the first release a driver serves one `Tree`, so each root keeps its own driver, connection and will.
 
 | Crate | Additions |
 |---|---|
@@ -927,7 +927,7 @@ The backends live in a runtime crate because core crates perform no I/O and depe
 ```rust
 // ===== ebus-discovery (no alloc) =====
 #[non_exhaustive]
-pub enum BrokerType { SecureMqtt, MqttWss, MqttWs, Mqtt } // the spec's preference order (framework.md:330-335), the default
+pub enum BrokerType { SecureMqtt, MqttWss, MqttWs, Mqtt } // the spec's preference order (framework.md:331-336), the default
 impl BrokerType {
     pub fn as_str(self) -> &'static str;          // "_secure-mqtt._tcp", ...
     pub fn parse(service_type: &str) -> Option<Self>;
@@ -1116,7 +1116,7 @@ let advertiser = advertise(&mdns, ad, HostName::Auto).await?;
 | Lists | `roles`, `device_id` and `auth_methods` split at commas, items trimmed, empty items dropped (ebus.py:156-159, 202-216) |
 | Missing keys | Listed by `EbusTxt::missing`, never a reason to drop a record (ebus.py:189-192) |
 | `protocol` | A value other than `mqtt-v5` or `mqtt-v3.1.1` is kept |
-| Building | Keys in python's order: `Identity` (ebus.py:400-438), `HttpService` (ebus.py:465-477), `BrokerService`: `txtvers` and `protocol`, then `broker` and `device_id` for `_secure-mqtt._tcp`, `path` and `subprotocol` for the WebSocket types (ebus.py:534-546; framework.md:301-326). `broker` defaults to the SRV target without its trailing dot. `ebus_version` is the `framework` value in [.ebus-spec.json](../.ebus-spec.json). `roles` is kept as given; with `brokers` not empty and no `broker-host` role (framework.md:106), building logs `reason=brokersWithoutBrokerHostRole`, as python does (_mdns_core.py:1062-1063) |
+| Building | Keys in python's order: `Identity` (ebus.py:400-438), `HttpService` (ebus.py:465-477), `BrokerService`: `txtvers` and `protocol`, then `broker` and `device_id` for `_secure-mqtt._tcp`, `path` and `subprotocol` for the WebSocket types (ebus.py:534-546; framework.md:302-327). `broker` defaults to the SRV target without its trailing dot. `ebus_version` is the `framework` value in [.ebus-spec.json](../.ebus-spec.json). `roles` is kept as given; with `brokers` not empty and no `broker-host` role (framework.md:107), building logs `reason=brokersWithoutBrokerHostRole`, as python does (_mdns_core.py:1062-1063) |
 | Checks | `check_txt` runs on every built record: an empty key, a key with `=`, a key that is not printable ASCII, or a `key=value` string over 255 bytes is an error; `TxtReport` lists strings over 200 bytes and a record over 1300 bytes, logged as warnings (ebus.py:282-311) |
 
 ### Merging sightings
@@ -1145,9 +1145,9 @@ The two stacks report differently, and `InstanceTable` turns both into one set o
 | `discovery-with-fallback`, URL configured | The discovered broker `match_configured` pairs with the URL; an unmatched broker only with `allow_unmatched`. With no match `fallback_after_ms` after the search starts, the configured broker |
 | `discovery-with-fallback`, no URL | The first ranked broker |
 
-`match_configured` matches when the configured host equals the TXT `broker` name or the SRV target (case-insensitive, trailing dot ignored), or when a configured IP equals one of the endpoint's candidate addresses, so a loopback address never matches, where python compares every advertised address; a match by address keeps the configured IP as host on a plain transport and the discovered name on TLS, and every match uses the discovered port and transport (ebus.py:712-742). The spec leaves choosing among several brokers open and forbids consumers from assuming a rule (framework.md:337); the first-ranked rule is python-service-discovery's (ebus.py:675-702), so without `wanted` rust-sdk and python pick the same broker from the same advertisements.
+`match_configured` matches when the configured host equals the TXT `broker` name or the SRV target (case-insensitive, trailing dot ignored), or when a configured IP equals one of the endpoint's candidate addresses, so a loopback address never matches, where python compares every advertised address; a match by address keeps the configured IP as host on a plain transport and the discovered name on TLS, and every match uses the discovered port and transport (ebus.py:712-742). The spec leaves choosing among several brokers open and forbids consumers from assuming a rule (framework.md:338); the first-ranked rule is python-service-discovery's (ebus.py:675-702), so without `wanted` rust-sdk and python pick the same broker from the same advertisements.
 
-The result is set `settle_ms` (3 s, python's browse timeout, mdns.py:47) after the first usable broker is seen (one the mode would select over the configured one), so each broker's every transport has been heard and an early answer of a less preferred transport, `_mqtt._tcp` in the default order, cannot win over the same broker's preferred one. `fallback_after_ms` is 15 s: python falls back after three 3 s browses separated by 3 s waits (_mdns_core.py:254-256, 288-294; ebus.py:814-818). A settle window open at that deadline runs to its end, so a matching broker first seen just before it still wins over the fallback. Sightings that change no instance change nothing, and a broker that leaves while its window is open closes the window. While no broker is found, `poll_requery` asks for a requery after 3 s, 3 s, then every 30 s, python's schedule (ebus.py:801-825), which meets "SHOULD retry periodically" (framework.md:337). `find_broker` stops browsing once the result is set.
+The result is set `settle_ms` (3 s, python's browse timeout, mdns.py:47) after the first usable broker is seen (one the mode would select over the configured one), so each broker's every transport has been heard and an early answer of a less preferred transport, `_mqtt._tcp` in the default order, cannot win over the same broker's preferred one. `fallback_after_ms` is 15 s: python falls back after three 3 s browses separated by 3 s waits (_mdns_core.py:254-256, 288-294; ebus.py:814-818). A settle window open at that deadline runs to its end, so a matching broker first seen just before it still wins over the fallback. Sightings that change no instance change nothing, and a broker that leaves while its window is open closes the window. While no broker is found, `poll_requery` asks for a requery after 3 s, 3 s, then every 30 s, python's schedule (ebus.py:801-825), which meets "SHOULD retry periodically" (framework.md:338). `find_broker` stops browsing once the result is set.
 
 With `log`, the search logs python's reason strings: `brokerDiscovered`, `brokerNotFound`, `brokerFallbackToConfigured`, `brokerTransportNotAccepted`, `brokerChosenAmongSeveral`, `brokerNotChosen` and `configuredBrokerNotDiscovered` (ebus.py:782-794; _mdns_core.py:274-293).
 
@@ -1157,11 +1157,11 @@ With `log`, the search logs python's reason strings: `brokerDiscovered`, `broker
 |---|---|---|
 | set | any | `mode`; `configured-only` without a URL is a `BrokerConfigError` |
 | unset | set | `configured-only` |
-| unset | unset | `discovery-only` (framework.md:102, 622) |
+| unset | unset | `discovery-only` (framework.md:103, 643) |
 
-The order of `accept` is the client's preference among broker types, most preferred first: a client may look for `_secure-mqtt._tcp` first and then `_mqtt._tcp`, or the reverse. Ranking, the transport a broker with several keeps, and the settle window all follow it. A type listed twice keeps its first position. With `accept` unset the order is the specification's (framework.md:330-335), narrowed as in [Broker selection](#broker-selection).
+The order of `accept` is the client's preference among broker types, most preferred first: a client may look for `_secure-mqtt._tcp` first and then `_mqtt._tcp`, or the reverse. Ranking, the transport a broker with several keeps, and the settle window all follow it. A type listed twice keeps its first position. With `accept` unset the order is the specification's (framework.md:331-336), narrowed as in [Broker selection](#broker-selection).
 
-With `mode` unset, a configured URL is used as configured (`configured-only`). `wanted` applies in `discovery-only` and in `discovery-with-fallback` without a URL; with a URL, `new` returns a `BrokerConfigError`. framework.md:622 defines the default only for the case without a URL; python uses `discovery-only` whenever the mode is unset (ebus.py:130), which would ignore a configured URL. `BrokerMode::parse` accepts the spec's spellings case-insensitively and with `_` for `-`, and rejects other values (ebus.py:110-127), the empty string included, which python parses as `discovery-only` (ebus.py:120-121); a host maps an empty setting to an unset `mode`, so the URL precedence above applies. The host builds `BrokerConfig` from its baked-in defaults overridden by its REST "MQTT broker configuration" (framework.md:93, 607).
+With `mode` unset, a configured URL is used as configured (`configured-only`). `wanted` applies in `discovery-only` and in `discovery-with-fallback` without a URL; with a URL, `new` returns a `BrokerConfigError`. framework.md:643 defines the default only for the case without a URL; python uses `discovery-only` whenever the mode is unset (ebus.py:130), which would ignore a configured URL. `BrokerMode::parse` accepts the spec's spellings case-insensitively and with `_` for `-`, and rejects other values (ebus.py:110-127), the empty string included, which python parses as `discovery-only` (ebus.py:120-121); a host maps an empty setting to an unset `mode`, so the URL precedence above applies. The host builds `BrokerConfig` from its baked-in defaults overridden by its REST "MQTT broker configuration" (framework.md:94, 628).
 
 ### Addresses and host names
 

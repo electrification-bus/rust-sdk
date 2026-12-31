@@ -116,15 +116,15 @@ pub const EBUS_VERSION: &str = "0.9";
 /// The `txtvers` value of every record this crate builds.
 pub const TXTVERS: &str = "1";
 
-/// The `device` role (framework.md:248).
+/// The `device` role (framework.md:249).
 pub const ROLE_DEVICE: &str = "device";
-/// The `controller` role (framework.md:248).
+/// The `controller` role (framework.md:249).
 pub const ROLE_CONTROLLER: &str = "controller";
-/// The `broker-host` role (framework.md:106, 248).
+/// The `broker-host` role (framework.md:107, 249).
 pub const ROLE_BROKER_HOST: &str = "broker-host";
 
 /// A broker transport, declared in the specification's preference order
-/// (framework.md:330-335), so `Ord` ranks the most preferred first. That
+/// (framework.md:331-336), so `Ord` ranks the most preferred first. That
 /// order is the default; a client sets its own with [`BrokerConfig::accept`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[non_exhaustive]
@@ -204,7 +204,7 @@ impl BrokerType {
     }
 }
 
-/// How an entity finds its broker (framework.md:102, 614-622).
+/// How an entity finds its broker (framework.md:103, 635-643).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum BrokerMode {
     /// Use the configured broker; no mDNS discovery.

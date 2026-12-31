@@ -205,11 +205,27 @@ fn identity(v: &Value) -> Identity {
     id
 }
 
+/// `EBUS_VERSION` is a wire value and `.ebus-spec.json`'s `framework` is the
+/// revision the crates were read against; they are separate decisions, since
+/// the advertised value moves only in step with python-service-discovery so
+/// that both libraries put the same one on a bus (the `service-txt` vectors
+/// pin it against python's). What must hold is that the crate does not
+/// advertise a revision it has never been reconciled against.
 #[test]
-fn ebus_version_matches_spec_sync() {
+fn the_advertised_ebus_version_is_one_the_crates_were_read_against() {
     let path = format!("{}/../../.ebus-spec.json", env!("CARGO_MANIFEST_DIR"));
     let spec: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
-    assert_eq!(spec["framework"], ebus_discovery::EBUS_VERSION);
+    let parse = |v: &str| -> (u32, u32) {
+        let (major, minor) = v.split_once('.').expect("major.minor");
+        (major.parse().expect("major"), minor.parse().expect("minor"))
+    };
+    let pinned = parse(spec["framework"].as_str().expect("framework"));
+    assert!(
+        parse(ebus_discovery::EBUS_VERSION) <= pinned,
+        "advertising {} against a pin of {:?}",
+        ebus_discovery::EBUS_VERSION,
+        pinned
+    );
 }
 
 #[test]
