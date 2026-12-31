@@ -53,9 +53,37 @@ jobs:
           toolchain: ${{ matrix.toolchain }}
       # mosquitto for the end-to-end tests in ebus-rumqttc and ebus-homie-tokio,
       # which start their own broker on a free port and are skipped when the
-      # binary is absent.
+      # binary is absent. The Ubuntu package ships an AppArmor profile that
+      # confines mosquitto to its own directories, so it cannot read a config
+      # the harnesses write to the temp directory: the kernel log shows
+      # `apparmor="DENIED" operation="open" profile="mosquitto"` for it.
       - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y mosquitto
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mosquitto
+          # The profile is named `mosquitto` in the audit log; find the file
+          # that declares it rather than assuming where the package puts it,
+          # and unload it. apparmor_parser is in the base apparmor package.
+          prof="$(sudo grep -rl '^profile mosquitto\|^/usr/sbin/mosquitto' /etc/apparmor.d/ | head -1)"
+          echo "apparmor profile: ${prof:-none found}"
+          if [ -n "$prof" ]; then sudo apparmor_parser -R "$prof"; fi
+      # Proves that, rather than assuming it: a broker started from a config
+      # in the temp directory, as every harness starts one.
+      - if: runner.os == 'Linux'
+        name: mosquitto reads a config from the temp directory
+        run: |
+          conf="$(mktemp -t ebus-ci-XXXXXX.conf)"
+          printf 'listener 18999 127.0.0.1\nallow_anonymous true\n' > "$conf"
+          mosquitto -c "$conf" &
+          for _ in $(seq 1 50); do
+            if timeout 1 bash -c '</dev/tcp/127.0.0.1/18999' 2>/dev/null; then
+              echo "broker accepted a connection"; kill %1; exit 0
+            fi
+            sleep 0.2
+          done
+          echo "the broker never came up; see the AppArmor note above" >&2
+          sudo dmesg | grep -i 'apparmor.*mosquitto' | tail -5 || true
+          exit 1
       - run: cargo test --workspace --locked
       # The simple-span-controller TLS test, which uses openssl.
       - run: cargo test -p ebus-rumqttc --locked --features rustls
@@ -121,7 +149,12 @@ jobs:
           ref: v0.5.1
           path: python-service-discovery
       - uses: dtolnay/rust-toolchain@stable
-      - run: sudo apt-get update && sudo apt-get install -y dbus avahi-daemon mosquitto
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y dbus avahi-daemon mosquitto
+          prof="$(sudo grep -rl '^profile mosquitto\|^/usr/sbin/mosquitto' /etc/apparmor.d/ | head -1)"
+          echo "apparmor profile: ${prof:-none found}"
+          if [ -n "$prof" ]; then sudo apparmor_parser -R "$prof"; fi
       - run: sudo systemctl start dbus.service avahi-daemon.service && avahi-daemon --check
       - name: ebus0
         run: |
