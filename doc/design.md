@@ -696,10 +696,21 @@ impl DeviceDriver { pub async fn run(self) -> Result<(), DriverError>; } // Send
 pub fn device(mqtt: rumqttc::MqttOptions, tree: TreeBuilder, opts: DeviceOptions) -> Result<RunningDevice, BuildError>;
 pub fn pair(mqtt: rumqttc::MqttOptions, tree: TreeBuilder, config: Config, opts: DeviceOptions) -> Result<RunningPair, AttachError>;
 #[non_exhaustive]
-pub struct RunningDevice { pub handle: DeviceHandle, pub task: DeviceTask }
+pub struct RunningDevice { pub handle: DeviceHandle, pub delivery: Delivery, pub task: DeviceTask }
 #[non_exhaustive]
-pub struct RunningPair { pub device: DeviceHandle, pub controller: ControllerHandle, pub events: EventReceiver, pub task: PairTask }
+pub struct RunningPair { pub device: DeviceHandle, pub controller: ControllerHandle, pub events: EventReceiver,
+    pub delivery: Delivery, pub task: PairTask }
 impl DeviceTask { pub async fn run(self) -> Result<(), Error>; } // Send; also PairTask
+
+#[derive(Clone)]
+pub struct Delivery;
+impl Delivery {
+    pub async fn drained(&self, timeout: Duration) -> bool;
+    pub fn teardown(&self) -> Teardown;
+    pub async fn teardown_settled(&self) -> Teardown;
+}
+#[non_exhaustive]
+pub enum Teardown { NotApplicable, Landed, NotLanded }
 ```
 
 A typical service:
@@ -842,6 +853,8 @@ Inside `ebus-homie-tokio`, each command carries an origin tag. Under `link_up_di
 ### Bundled path
 
 `device()` and `pair()` configure the caller's `MqttOptions` before `AsyncClient::new`: the will from `last_will()` (rumqttc 0.25 `lib.rs:569`), a clean session, inflight capped at 20 (a lower value of the caller's is kept), since mosquitto's default receive quota of 20 discards excess QoS 2 messages from a 3.1.1 client (client.py:549-552), and an outgoing packet limit of `max_description_bytes` plus 1 KiB (`lib.rs:616`), since an oversized publish fails the connection and the refresh would resend it. The broker coordinates and the client id are the caller's (see [Broker discovery](#broker-discovery)); the root id is the documented client id (homie.py:3379). `device()` and `pair()` set `TreeConfig::receipts` and `DeviceOptions::link_up_discards_queued`, and the connection reports through `Inbox::receipt` each SUBACK, each `$description` publish written (`Outgoing::Publish`), and each PUBACK or PUBCOMP of a zero-length retained publish; in a pair the controller ignores the receipts for its own SUBSCRIBEs. It matches rumqttc's packet ids in write order: a SUBSCRIBE and a tracked publish each keep one entry until written, and any other publish only advances a count. A connection error resets the tracking, since rumqttc discards every request of a clean session not yet acknowledged (eventloop.rs:127-142, 160-163), and drops every event rumqttc buffered for the lost connection except received publishes: rumqttc returns buffered events first (eventloop.rs:193) and never clears them, so an `Outgoing::Publish` queued before a failed write (state.rs:345) would otherwise be counted on the next connection. The executor moves `Command::Publish`'s topic and payload into `try_publish` and rebuilds the command from `ClientError::TryRequest` when it does not fit. For `Shutdown::Announce` and `Shutdown::Remove`, the executor counts the publishes it hands to `try_publish` and the poll loop counts the `Outgoing::Publish` events `poll` returns and records `EventLoop::state.inflight()` (rumqttc 0.25 `state.rs:132`) after each event; once `Commands::recv` returns `None`, the executor waits until every handed publish has been written and `inflight()` is zero, bounded by `flush_timeout_ms` and ended early by a lost link, and then sends DISCONNECT, so `poll` is never canceled mid-write. After `Shutdown::Silent` or `abort()`, the poll loop returns without DISCONNECT and drops the connection, so the broker publishes the will. `inflight()` alone is zero while publishes still wait in the request channel (`state.rs:333-334`, `eventloop.rs:78`), and rumqttc writes DISCONNECT without waiting for acks (`state.rs:449-456`).
+
+The same wait is what `Delivery::drained` offers mid-run, so a caller can land a batch of retained values before it reports itself ready, and the teardown records its outcome in `Delivery::teardown`: `Landed` when the backlog emptied while the link was up, `NotLanded` when the link left `Up` or `flush_timeout_ms` passed first, `NotApplicable` for `Shutdown::Silent`, `abort()` or a driver that ended without a shutdown. The link is tested before the backlog, because a lost connection resets the tracking and an empty tracker would otherwise read as drained. python-sdk reports the same three outcomes from `stop()`'s `Optional[bool]` (homie.py, 0.29.0). The progress signal the executor and every `Delivery` wait on is a `watch` counter rather than a `Notify`, so one wake-up reaches all of them.
 
 ### Backpressure and CPU levers
 
