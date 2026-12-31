@@ -1335,9 +1335,194 @@ pub fn write_json(out: &mut String, value: &Value) -> Result<(), Problem> {
     }
 }
 
+/// What a `json` `$format` schema says about one top-level field, so a
+/// consumer can honor a device's advertised control surface without parsing
+/// the schema itself.
+///
+/// Read from a Homie 5 `json` property's `$format` (convention.md:395),
+/// which eBus builds `flex/request` and `shed/policy` on. Only the schema's
+/// top-level `properties` are read, as python-sdk's `json_format_field`
+/// reads them: `anyOf`, `oneOf` and nested objects are not decomposed, and
+/// such a field reports [`JsonFieldKind::Free`] with whatever scalar facets
+/// it carries.
+#[cfg(feature = "alloc")]
+#[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
+pub struct JsonFieldConstraint {
+    /// The field name.
+    pub name: String,
+    /// The schema's `properties` declares it.
+    pub present: bool,
+    /// The schema's `required` lists it.
+    pub required: bool,
+    /// Its `type`, as the schema spells it.
+    pub r#type: Option<String>,
+    /// Its `enum`: the exact values the device accepts.
+    pub r#enum: Option<Vec<Value>>,
+    /// Its `minimum`.
+    pub minimum: Option<f64>,
+    /// Its `maximum`.
+    pub maximum: Option<f64>,
+    /// Its `multipleOf`.
+    pub multiple_of: Option<f64>,
+}
+
+/// How a [`JsonFieldConstraint`] is best offered to a user, python-sdk's
+/// `JsonFieldConstraint.kind`.
+#[cfg(feature = "alloc")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum JsonFieldKind {
+    /// The schema does not declare the field: the device does not accept it.
+    Absent,
+    /// An `enum`: the exact values, to offer as choices.
+    Enum,
+    /// A numeric range, to offer as a slider, stepped by `multiple_of`.
+    Range,
+    /// Declared with no facet that narrows it.
+    Free,
+}
+
+#[cfg(feature = "alloc")]
+impl JsonFieldConstraint {
+    /// Which of the four shapes this field has.
+    pub fn kind(&self) -> JsonFieldKind {
+        if !self.present {
+            JsonFieldKind::Absent
+        } else if self.r#enum.is_some() {
+            JsonFieldKind::Enum
+        } else if self.minimum.is_some() || self.maximum.is_some() {
+            JsonFieldKind::Range
+        } else {
+            JsonFieldKind::Free
+        }
+    }
+}
+
+/// A finite number, with `true` and `false` excluded as python excludes
+/// `bool` from `isinstance(x, (int, float))`.
+#[cfg(feature = "alloc")]
+fn schema_number(v: Option<&Value>) -> Option<f64> {
+    v?.as_f64()
+}
+
+/// One top-level field of a `json` property's `$format` schema.
+///
+/// A `$format` that is absent, unparseable, not an object, or that declares
+/// no such field yields `present: false` ([`JsonFieldKind::Absent`]);
+/// `required` is still reported, since a schema may require a field it does
+/// not describe.
+#[cfg(feature = "alloc")]
+pub fn json_format_field(format: Option<&str>, field: &str) -> JsonFieldConstraint {
+    let schema = format
+        .filter(|f| !f.is_empty())
+        .and_then(crate::pyfmt::from_json);
+    let obj = schema.as_ref().and_then(Value::as_object);
+    let required = obj
+        .and_then(|o| o.get("required"))
+        .and_then(Value::as_array)
+        .is_some_and(|r| r.iter().any(|v| v.as_str() == Some(field)));
+    let f = obj
+        .and_then(|o| o.get("properties"))
+        .and_then(Value::as_object)
+        .and_then(|p| p.get(field))
+        .and_then(Value::as_object);
+    let Some(f) = f else {
+        return JsonFieldConstraint {
+            name: field.to_string(),
+            present: false,
+            required,
+            ..JsonFieldConstraint::default()
+        };
+    };
+    JsonFieldConstraint {
+        name: field.to_string(),
+        present: true,
+        required,
+        r#type: f
+            .get("type")
+            .and_then(Value::as_str)
+            .map(ToString::to_string),
+        r#enum: f.get("enum").and_then(Value::as_array).cloned(),
+        minimum: schema_number(f.get("minimum")),
+        maximum: schema_number(f.get("maximum")),
+        multiple_of: schema_number(f.get("multipleOf")),
+    }
+}
+
+/// Every top-level field a `json` property's `$format` schema declares, in
+/// the schema's key order; empty when there is no usable schema or it
+/// declares no `properties`.
+#[cfg(feature = "alloc")]
+pub fn json_format_fields(format: Option<&str>) -> Vec<JsonFieldConstraint> {
+    let Some(schema) = format
+        .filter(|f| !f.is_empty())
+        .and_then(crate::pyfmt::from_json)
+    else {
+        return Vec::new();
+    };
+    let names: Vec<String> = schema
+        .as_object()
+        .and_then(|o| o.get("properties"))
+        .and_then(Value::as_object)
+        .map(|p| p.keys().cloned().collect())
+        .unwrap_or_default();
+    names.iter().map(|n| json_format_field(format, n)).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The `shed/policy` `$format` a panel advertises, from
+    /// `fixtures/panel-sim/`.
+    const SHED_POLICY: &str = r#"{"$id":"soc-priority.v1","type":"object","required":["algorithm","parameters"],"additionalProperties":false,"properties":{"algorithm":{"const":"soc-priority.v1"},"parameters":{"type":"object","required":["soc-threshold-shed","soc-threshold-release"],"additionalProperties":false,"properties":{"soc-threshold-shed":{"type":"integer","minimum":0,"maximum":100},"soc-threshold-release":{"type":"integer","minimum":0,"maximum":100}}}}}"#;
+
+    #[test]
+    fn a_json_format_reports_its_top_level_fields_only() {
+        let fields = json_format_fields(Some(SHED_POLICY));
+        let names: Vec<&str> = fields.iter().map(|f| f.name.as_str()).collect();
+        // Only the schema's own `properties`, as python-sdk reads them: the
+        // nested `soc-threshold-shed` is not reported.
+        assert_eq!(names, ["algorithm", "parameters"]);
+        assert!(fields.iter().all(|f| f.present && f.required));
+        // `algorithm` carries `const`, not `enum`, so nothing narrows it.
+        let alg = &fields[0];
+        assert_eq!(alg.kind(), JsonFieldKind::Free);
+        assert_eq!(alg.r#type, None);
+        assert_eq!(fields[1].r#type.as_deref(), Some("object"));
+    }
+
+    #[test]
+    fn a_json_format_field_reports_enums_ranges_and_absence() {
+        let schema = r#"{"type":"object","required":["mode","level"],
+            "properties":{"mode":{"type":"string","enum":["auto","off"]},
+            "level":{"type":"integer","minimum":0,"maximum":100,"multipleOf":5}}}"#;
+        let mode = json_format_field(Some(schema), "mode");
+        assert_eq!(mode.kind(), JsonFieldKind::Enum);
+        assert_eq!(
+            mode.r#enum.as_deref().map(|v| v.len()),
+            Some(2),
+            "the exact values the device accepts"
+        );
+        let level = json_format_field(Some(schema), "level");
+        assert_eq!(level.kind(), JsonFieldKind::Range);
+        assert_eq!(
+            (level.minimum, level.maximum, level.multiple_of),
+            (Some(0.0), Some(100.0), Some(5.0))
+        );
+        // Required but not described, and described nowhere at all.
+        let missing = json_format_field(Some(r#"{"required":["mode"]}"#), "mode");
+        assert_eq!(missing.kind(), JsonFieldKind::Absent);
+        assert!(missing.required);
+        assert_eq!(
+            json_format_field(None, "mode").kind(),
+            JsonFieldKind::Absent
+        );
+        // A `$format` that is not a schema is no schema at all.
+        assert!(json_format_fields(Some("0:100")).is_empty());
+        assert!(json_format_fields(Some("[1,2]")).is_empty());
+    }
 
     #[test]
     fn datatype_names_round_trip() {
