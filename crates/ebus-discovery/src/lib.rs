@@ -89,8 +89,8 @@ pub use instance::{Instance, InstanceKey, InstanceTable, Sighting, Slot};
 pub use search::{BrokerConfig, BrokerConfigError, BrokerSearch};
 #[cfg(feature = "alloc")]
 pub use txt::{
-    EbusTxt, TXT_STRING_MAX, TXT_STRING_WARN, TXT_TOTAL_WARN, TxtError, TxtRecord, TxtReport,
-    check_txt, parse_ebus_txt,
+    EbusTxt, LogTxt, TXT_STRING_MAX, TXT_STRING_WARN, TXT_TOTAL_WARN, TxtError, TxtRecord,
+    TxtReport, check_txt, parse_ebus_txt, parse_log_txt,
 };
 
 /// The `_ebus._tcp` service every eBus entity advertises (framework.md:77).
@@ -101,6 +101,13 @@ pub const DEVICE_INFO_SERVICE: &str = "_device-info._tcp";
 pub const HTTP_SERVICE: &str = "_http._tcp";
 /// An HTTPS REST API (framework.md:79).
 pub const HTTPS_SERVICE: &str = "_https._tcp";
+/// A read-only diagnostic log stream over raw TCP, the record cpp-sdk and
+/// esp32-sdk emit and python-service-discovery advertises and recognizes.
+/// Proposed for framework.md in electrification-bus/specification#25, so it
+/// is a cross-SDK convention rather than a specified service.
+pub const LOG_SERVICE: &str = "_telnet._tcp";
+/// The `kind` of a [`LOG_SERVICE`] record: a read-only log tap, not a shell.
+pub const LOG_KIND_SERIAL: &str = "serial-log";
 
 /// The framework.md version this crate implements, the default `ebus_version`
 /// TXT value: the `framework` value in `.ebus-spec.json`.

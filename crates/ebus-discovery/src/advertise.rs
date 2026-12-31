@@ -168,6 +168,17 @@ impl Identity {
         Ok(())
     }
 
+    /// The [`LOG_SERVICE`](crate::LOG_SERVICE) TXT record of a read-only
+    /// diagnostic log stream: `txtvers`, `device_id` and
+    /// `kind=serial-log`, in that order, as python's `Identity.log_txt`.
+    pub fn log_txt(&self) -> TxtRecord {
+        let mut txt = TxtRecord::new();
+        txt.insert("txtvers", TXTVERS);
+        txt.insert("device_id", &self.device_id());
+        txt.insert("kind", crate::LOG_KIND_SERIAL);
+        txt
+    }
+
     /// The `_ebus._tcp` record, keys in python's order (ebus.py:400-422).
     pub fn ebus_txt(&self) -> TxtRecord {
         let mut txt = TxtRecord::new();
@@ -278,7 +289,7 @@ impl HttpService {
     }
 }
 
-/// A broker this host runs (ebus.py:494-546; framework.md:299-326).
+/// A broker this host runs (ebus.py:494-546; framework.md:300-327).
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct BrokerService {
@@ -366,6 +377,10 @@ pub struct Advertisement {
     pub http: Vec<HttpService>,
     /// Brokers, at most one per type.
     pub brokers: Vec<BrokerService>,
+    /// The port of a read-only diagnostic log stream, advertised as
+    /// [`LOG_SERVICE`](crate::LOG_SERVICE); `None` (the default) or `0`
+    /// advertises none.
+    pub log_port: Option<u16>,
 }
 
 impl Advertisement {
@@ -378,6 +393,7 @@ impl Advertisement {
             device_info_port: 0,
             http: Vec::new(),
             brokers: Vec::new(),
+            log_port: None,
         }
     }
 
@@ -399,8 +415,16 @@ impl Advertisement {
         self
     }
 
+    /// Advertises a read-only diagnostic log stream on `port` as
+    /// [`LOG_SERVICE`](crate::LOG_SERVICE). A `port` of 0 advertises none.
+    pub fn log(mut self, port: u16) -> Self {
+        self.log_port = Some(port);
+        self
+    }
+
     /// Every record, in python's order (_mdns_core.py:900-939): `_ebus._tcp`,
-    /// `_device-info._tcp`, the REST APIs, then the brokers. `server` is the
+    /// `_device-info._tcp`, the REST APIs, the brokers, then the log stream
+    /// when [`Advertisement::log_port`] is set and not 0. `server` is the
     /// SRV target, the default TXT `broker`. Every record is checked with
     /// [`check_txt`]; brokers without the `broker-host` role are logged with
     /// `reason=brokersWithoutBrokerHostRole` and `roles` is left as given.
@@ -454,6 +478,13 @@ impl Advertisement {
                 service_type: b.broker_type.as_str(),
                 port: b.port,
                 txt: b.txt(id, server),
+            });
+        }
+        if let Some(port) = self.log_port.filter(|p| *p != 0) {
+            out.push(ServiceRecord {
+                service_type: crate::LOG_SERVICE,
+                port,
+                txt: id.log_txt(),
             });
         }
         for r in &out[2..] {
@@ -657,5 +688,57 @@ mod tests {
         let fits = "d".repeat(60);
         let ad = Advertisement::new(Identity::new([fits.as_str()], ["device"], "A", "M", "S"));
         assert_eq!(ad.base_instance_name("box.local."), fits);
+    }
+
+    #[test]
+    fn a_log_stream_is_the_last_record_and_only_with_a_port() {
+        let ad = Advertisement::new(identity());
+        assert!(
+            !ad.records("h.local")
+                .expect("records")
+                .iter()
+                .any(|r| r.service_type == crate::LOG_SERVICE),
+            "no log port, no record"
+        );
+        assert!(
+            !Advertisement::new(identity())
+                .log(0)
+                .records("h.local")
+                .expect("records")
+                .iter()
+                .any(|r| r.service_type == crate::LOG_SERVICE),
+            "port 0 advertises none"
+        );
+        let out = Advertisement::new(identity())
+            .broker(BrokerService::new(BrokerType::Mqtt, 1883))
+            .log(23)
+            .records("h.local")
+            .expect("records");
+        let last = out.last().expect("a record");
+        assert_eq!(last.service_type, crate::LOG_SERVICE, "after the brokers");
+        assert_eq!(last.port, 23);
+        assert_eq!(
+            pairs(&last.txt),
+            [
+                ("txtvers".to_string(), "1".to_string()),
+                ("device_id".to_string(), "panel-1,meter-2".to_string()),
+                ("kind".to_string(), "serial-log".to_string()),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_log_record_is_read_back_and_told_from_another_telnet_service() {
+        let txt = identity().log_txt();
+        let parsed = crate::parse_log_txt(&txt);
+        assert!(parsed.missing().is_empty());
+        assert!(parsed.is_serial_log());
+        assert_eq!(parsed.device_ids, ["panel-1", "meter-2"]);
+        assert_eq!(parsed.get("kind").as_deref(), Some("serial-log"));
+
+        // An interactive shell on the same service type is not an eBus tap.
+        let shell = crate::parse_log_txt(&TxtRecord::from_strings([&b"txtvers=1"[..]]));
+        assert!(!shell.is_serial_log());
+        assert_eq!(shell.missing(), ["device_id", "kind"]);
     }
 }

@@ -13,8 +13,9 @@ pub const TXT_STRING_WARN: usize = 200;
 /// (RFC 6763 section 6.2).
 pub const TXT_TOTAL_WARN: usize = 1300;
 
-/// The `_ebus._tcp` keys the specification requires (framework.md:242-249).
+/// The `_ebus._tcp` keys the specification requires (framework.md:243-250).
 const EBUS_REQUIRED_KEYS: [&str; 4] = ["txtvers", "ebus_version", "roles", "device_id"];
+const LOG_REQUIRED_KEYS: [&str; 3] = ["txtvers", "device_id", "kind"];
 
 /// A DNS-SD TXT record: ordered keys, each with a value or none.
 ///
@@ -321,6 +322,58 @@ pub(crate) fn split_list(value: &str) -> Vec<String> {
         .filter(|s| !s.is_empty())
         .map(String::from)
         .collect()
+}
+
+/// A parsed `_telnet._tcp` TXT record, as python's `LogTxt`.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct LogTxt {
+    /// `txtvers`, or `""`.
+    pub txtvers: String,
+    /// The `device_id` list.
+    pub device_ids: Vec<String>,
+    /// `kind`, or `""`.
+    pub kind: String,
+    /// The whole record.
+    pub txt: TxtRecord,
+}
+
+impl LogTxt {
+    /// The required keys absent or empty; never a reason to drop the record.
+    pub fn missing(&self) -> Vec<&'static str> {
+        LOG_REQUIRED_KEYS
+            .into_iter()
+            .filter(|k| self.txt.get(k).is_none_or(|v| v.is_empty()))
+            .collect()
+    }
+
+    /// True for an eBus log stream: `kind=serial-log` with a `device_id`.
+    ///
+    /// Other software advertises `_telnet._tcp` too, an interactive shell or
+    /// a networked appliance; those records carry neither key.
+    pub fn is_serial_log(&self) -> bool {
+        self.kind == crate::LOG_KIND_SERIAL && !self.device_ids.is_empty()
+    }
+
+    /// The value of any key, as [`TxtRecord::get`].
+    pub fn get(&self, key: &str) -> Option<Cow<'_, str>> {
+        self.txt.get(key)
+    }
+}
+
+/// Reads a `_telnet._tcp` TXT record. `device_id` is a comma-separated list,
+/// as on `_ebus._tcp`.
+pub fn parse_log_txt(txt: &TxtRecord) -> LogTxt {
+    let text = |k: &str| txt.get(k).map(Cow::into_owned).unwrap_or_default();
+    LogTxt {
+        txtvers: text("txtvers"),
+        device_ids: txt
+            .get("device_id")
+            .map(|v| split_list(&v))
+            .unwrap_or_default(),
+        kind: text("kind"),
+        txt: txt.clone(),
+    }
 }
 
 /// Parse an `_ebus._tcp` record: `roles`, `device_id` and `auth_methods` are
