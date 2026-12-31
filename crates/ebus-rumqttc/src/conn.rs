@@ -161,6 +161,14 @@ impl Delivery {
     /// reporting the service ready. At QoS 0 there is nothing to
     /// acknowledge, so the barrier reaches the socket rather than the
     /// broker.
+    ///
+    /// It covers what the connection has ALREADY been handed, which is what
+    /// python-sdk's `wait_until_drained` covers too. A value set through a
+    /// handle reaches the connection on the driver's next pass, so calling
+    /// this in the same breath as `set` can find an empty backlog and return
+    /// true before the value is on the wire. Where that matters, wait for
+    /// something that says the driver has handed the batch over, such as the
+    /// last value arriving at a subscriber, and then take the barrier.
     pub async fn drained(&self, timeout: Duration) -> bool {
         self.0.wait_drained(timeout).await == Teardown::Landed
     }

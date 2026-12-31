@@ -981,13 +981,24 @@ async fn drained_resolves_once_the_published_tree_reaches_the_broker() {
     ) else {
         return;
     };
+    let temp = format!("ebus/5/{ROOT}/ctl/temp");
+    let mut obs = observe(broker.port, "drain-observer", &[temp.as_str()]).await;
     let dev = start_ready(broker.port, broker.port).await;
-    // A batch of retained values, then the barrier: it resolves true only
-    // once rumqttc has written every one and seen its PUBCOMP.
+    until_message(&mut obs, 15, &temp, b"21.5").await;
+
+    // A batch of retained values. `drained` is a barrier over what the
+    // connection has already been handed, so wait until the driver has
+    // handed the batch over before asking: the last value reaching an
+    // observer is what says it has.
     for (i, p) in dev.h.meter.iter().enumerate() {
         p.set(900 + i as i64).expect("meter");
     }
     dev.h.temp.set(33.5).expect("temp");
+    until_message(&mut obs, 15, &temp, b"33.5").await;
+
+    // Now it reports on a backlog it really holds: true means every publish
+    // was written and its PUBCOMP seen, so the whole batch is on the broker
+    // and a retained snapshot finds it with nothing still in flight.
     assert!(
         dev.delivery.drained(Duration::from_secs(10)).await,
         "the batch landed within the barrier"
