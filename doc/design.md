@@ -654,7 +654,7 @@ pub enum EmitError { Down, Full, Invalid(ValueError) }
 #[non_exhaustive]
 pub struct DeviceOptions { pub inbox_bytes: usize /* 4 MiB */, pub set_capacity: usize /* 16 per settable */,
     pub event_capacity: usize /* 1024 */, pub max_outstanding: usize /* 1024 */,
-    pub flush_timeout_ms: u64 /* 2000 */, pub link_up_discards_queued: bool }
+    pub flush_timeout_ms: u64 /* 5000 */, pub link_up_discards_queued: bool }
 #[derive(Clone)]
 pub struct DeviceHandle;
 impl DeviceHandle {

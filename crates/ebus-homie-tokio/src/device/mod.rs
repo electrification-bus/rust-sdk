@@ -119,8 +119,8 @@ pub struct DeviceOptions {
     /// 1024.
     pub max_outstanding: usize,
     /// How long a bundled connection waits for the publishes of a
-    /// `Shutdown::Announce` or `Shutdown::Remove` before DISCONNECT. Default
-    /// 2000.
+    /// `Shutdown::Announce` or `Shutdown::Remove` before DISCONNECT, as
+    /// python-sdk's `flush_timeout` deadline. Default 5000.
     pub flush_timeout_ms: u64,
     /// [`Commands`] skips every device command, and every controller
     /// SUBSCRIBE, queued before a clean-session link-up; see
@@ -136,7 +136,7 @@ impl Default for DeviceOptions {
             set_capacity: 16,
             event_capacity: 1024,
             max_outstanding: 1024,
-            flush_timeout_ms: 2000,
+            flush_timeout_ms: 5000,
             link_up_discards_queued: false,
         }
     }
