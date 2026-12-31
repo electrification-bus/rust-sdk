@@ -16,7 +16,7 @@ const REQUERY_SLOW_MS: u64 = 30_000;
 const REQUERY_FAST_ATTEMPTS: u32 = 3;
 
 /// How a host finds its broker, from its defaults overridden by its REST
-/// "MQTT broker configuration" (framework.md:93, 607).
+/// "MQTT broker configuration" (framework.md:94, 628).
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct BrokerConfig {

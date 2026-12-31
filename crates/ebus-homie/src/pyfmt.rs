@@ -378,11 +378,12 @@ pub const MAX_JSON_DEPTH: usize = 128;
 /// Floats are correctly rounded, so Python's `repr` output parses to the same
 /// f64. A number with no fraction or exponent is an integer `Value` (`-0` is
 /// `0`, as Python makes it). `NaN`, `Infinity` and `-Infinity` are rejected, as
-/// in the Python SDK. Rejected where Python accepts, because a `Value` cannot
-/// hold the result: an integer outside `i64` and `u64`, a float that overflows
-/// to an infinity (`1e400`), a lone surrogate escape (`"\ud800"`), and nesting
-/// deeper than [`MAX_JSON_DEPTH`]. Objects keep `serde_json::Map` order (key
-/// order); a repeated key keeps its last value, as in Python.
+/// in the Python SDK, which rejects a float that overflows to an infinity
+/// (`1e400`), a lone surrogate escape (`"\ud800"`) and over-deep nesting too.
+/// Rejected where Python accepts and republishes, because a `Value` cannot
+/// hold the result: an integer outside `i64` and `u64`. Objects keep
+/// `serde_json::Map` order (key order); a repeated key keeps its last value,
+/// as in Python.
 pub fn from_json(text: &str) -> Option<Value> {
     let mut parser = JsonParser {
         text,

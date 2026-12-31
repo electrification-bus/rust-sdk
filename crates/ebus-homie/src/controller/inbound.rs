@@ -207,8 +207,16 @@ impl Controller {
         let received = match payload::classify(raw) {
             Ok(r) => r,
             Err(_) => {
-                crate::log::warn!("invalidState", device = id);
-                return Handled::Ignored;
+                crate::log::warn!("invalidUtf8", device = id);
+                // A tracked device's malformed `$state` is the controller's
+                // message, dropped, as its malformed value and alert are
+                // (`Handled::Consumed` below and at `on_value`); an
+                // untracked device's is not claimed, since nothing here
+                // decided it belongs to this role.
+                return match self.key_of(id, domain) {
+                    Some(_) => Handled::Consumed,
+                    None => Handled::Ignored,
+                };
             }
         };
         let key = match self.key_of(id, domain) {

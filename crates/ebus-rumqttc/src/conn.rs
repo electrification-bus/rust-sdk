@@ -2,9 +2,10 @@
 //! event-loop poller, and the delivery tracking the device role uses.
 
 use std::collections::{BTreeMap, VecDeque};
+use std::fmt;
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use ebus_homie_tokio::device::Shutdown;
@@ -14,12 +15,12 @@ use rumqttc::{
     AsyncClient, ClientError, EventLoop, MqttOptions, Outgoing, Packet, Request, SubscribeFilter,
     SubscribeReasonCode,
 };
-use tokio::sync::{Notify, watch};
+use tokio::sync::watch;
 
 /// Requests rumqttc buffers between the command executor and the event loop.
 pub(crate) const REQUEST_CAPACITY: usize = 64;
 
-/// Reconnect backoff (client.py:155).
+/// Reconnect backoff (client.py:169).
 pub(crate) const BACKOFF_MIN: Duration = Duration::from_secs(1);
 const BACKOFF_MAX: Duration = Duration::from_secs(30);
 
@@ -42,6 +43,153 @@ pub(crate) enum End {
     /// Drop the connection without DISCONNECT, so the broker publishes the
     /// will.
     Drop,
+}
+
+/// Whether a teardown's publishes reached the broker, as
+/// [`Delivery::teardown`] reports it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Teardown {
+    /// The teardown has not finished, had nothing to land, or delivery is
+    /// not this connection's to confirm: `Shutdown::Silent`,
+    /// [`DeviceHandle::abort`](ebus_homie_tokio::device::DeviceHandle::abort),
+    /// or a driver that ended without a shutdown.
+    #[default]
+    NotApplicable,
+    /// Every publish the teardown handed over was written and acknowledged
+    /// while the link was up.
+    Landed,
+    /// Something the teardown needed did not reach the broker: the link went
+    /// down, or the drain did not finish within
+    /// [`DeviceOptions::flush_timeout_ms`](ebus_homie_tokio::device::DeviceOptions::flush_timeout_ms).
+    NotLanded,
+}
+
+/// The connection state a [`Drain`] watches, shared by the executor and the
+/// event-loop poller.
+pub(crate) struct Shared {
+    /// Delivery tracking, for a role that reports receipts.
+    pub(crate) track: Option<Mutex<Track>>,
+    /// Bumped whenever the event loop writes or acknowledges something. A
+    /// counter rather than a `Notify`, so the executor and any number of
+    /// [`Drain`]s all see every wake-up.
+    pub(crate) progress: watch::Sender<u64>,
+    /// The link as the executor sees it.
+    pub(crate) wire: watch::Sender<Wire>,
+    /// The teardown's outcome, once it has one.
+    pub(crate) teardown: watch::Sender<Teardown>,
+}
+
+impl Shared {
+    pub(crate) fn new(receipts: bool) -> Self {
+        Self {
+            track: receipts.then(|| Mutex::new(Track::default())),
+            progress: watch::Sender::new(0),
+            wire: watch::Sender::new(Wire::Down),
+            teardown: watch::Sender::new(Teardown::NotApplicable),
+        }
+    }
+
+    /// The event loop wrote or acknowledged something.
+    fn progressed(&self) {
+        self.progress.send_modify(|n| *n = n.wrapping_add(1));
+    }
+
+    /// Waits until every publish handed over was written and acknowledged,
+    /// at most `timeout`, or until the link leaves `Up`.
+    ///
+    /// The link is checked before the backlog, because a lost connection
+    /// resets the tracking ([`Track::reset`]) and an empty tracker would
+    /// otherwise read as drained.
+    async fn wait_drained(&self, timeout: Duration) -> Teardown {
+        let Some(track) = &self.track else {
+            return Teardown::NotApplicable;
+        };
+        let mut progress = self.progress.subscribe();
+        let mut wire = self.wire.subscribe();
+        let deadline = tokio::time::Instant::now() + timeout;
+        loop {
+            if *wire.borrow() != Wire::Up {
+                log::warn!("reason=drainIncomplete,problem=linkDown");
+                return Teardown::NotLanded;
+            }
+            if lock(track).flushed() {
+                return Teardown::Landed;
+            }
+            tokio::select! {
+                _ = progress.changed() => {}
+                _ = wire.changed() => {}
+                () = tokio::time::sleep_until(deadline) => {
+                    let (unwritten, inflight) = lock(track).outstanding();
+                    log::warn!(
+                        "reason=flushTimeout,unwritten={unwritten},inflight={inflight}"
+                    );
+                    return Teardown::NotLanded;
+                }
+            }
+        }
+    }
+}
+
+/// What a device's connection has put on the wire: a barrier for what is
+/// already published, and the verdict on its teardown.
+///
+/// Obtained from [`RunningDevice::delivery`](crate::RunningDevice::delivery)
+/// or [`RunningPair::delivery`](crate::RunningPair::delivery), and cheap to
+/// clone. A host that drives its own connection builds the equivalent from
+/// [`AttachedDevice`](ebus_homie_tokio::device::AttachedDevice)'s `inbox` and
+/// `commands`, which carry the same [`Receipt`]s.
+#[derive(Clone)]
+pub struct Delivery(pub(crate) Arc<Shared>);
+
+impl fmt::Debug for Delivery {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Delivery")
+            .field("wire", &*self.0.wire.borrow())
+            .field("teardown", &*self.0.teardown.borrow())
+            .finish_non_exhaustive()
+    }
+}
+
+impl Delivery {
+    /// True once every publish handed to rumqttc was written and, at QoS 1
+    /// or 2, acknowledged. False at once when the link is not up or the
+    /// event loop has ended, and false when `timeout` passes first, which is
+    /// logged as `reason=flushTimeout` with what was still outstanding.
+    ///
+    /// Call it after setting a batch of retained values, to land them before
+    /// reporting the service ready. At QoS 0 there is nothing to
+    /// acknowledge, so the barrier reaches the socket rather than the
+    /// broker.
+    ///
+    /// It covers what the connection has ALREADY been handed, which is what
+    /// python-sdk's `wait_until_drained` covers too. A value set through a
+    /// handle reaches the connection on the driver's next pass, so calling
+    /// this in the same breath as `set` can find an empty backlog and return
+    /// true before the value is on the wire. Where that matters, wait for
+    /// something that says the driver has handed the batch over, such as the
+    /// last value arriving at a subscriber, and then take the barrier.
+    pub async fn drained(&self, timeout: Duration) -> bool {
+        self.0.wait_drained(timeout).await == Teardown::Landed
+    }
+
+    /// Whether the teardown's publishes reached the broker. Read it once
+    /// [`DeviceTask::run`](crate::DeviceTask::run) has returned; before that
+    /// it is [`Teardown::NotApplicable`].
+    pub fn teardown(&self) -> Teardown {
+        *self.0.teardown.borrow()
+    }
+
+    /// Resolves once the teardown has a verdict other than
+    /// [`Teardown::NotApplicable`], for a caller that watches the shutdown
+    /// from another task.
+    pub async fn teardown_settled(&self) -> Teardown {
+        let mut rx = self.0.teardown.subscribe();
+        match rx.wait_for(|t| *t != Teardown::NotApplicable).await {
+            Ok(t) => *t,
+            Err(_) => Teardown::NotApplicable,
+        }
+    }
 }
 
 /// A publish whose delivery the device role tracks.
@@ -210,6 +358,11 @@ impl Track {
         self.written >= self.handed && self.inflight == 0
     }
 
+    /// Publishes handed over and not yet written, and those awaiting an ack.
+    fn outstanding(&self) -> (u64, u16) {
+        (self.handed.saturating_sub(self.written), self.inflight)
+    }
+
     /// The connection was lost: rumqttc discards what it had not written
     /// and, at the clean-session CONNACK, what it had.
     fn reset(&mut self) {
@@ -227,8 +380,9 @@ pub(crate) struct Conn {
     pub(crate) commands: Commands,
     pub(crate) client: AsyncClient,
     pub(crate) eventloop: EventLoop,
-    /// Track deliveries and report them through the inbox.
-    pub(crate) receipts: bool,
+    /// Delivery tracking, the link, progress and the teardown's outcome,
+    /// shared with any [`Drain`] the caller holds.
+    pub(crate) shared: Arc<Shared>,
     /// How long `Announce` and `Remove` wait for their publishes.
     pub(crate) flush_timeout: Duration,
     /// Called as [`ReresolveSchedule`] says while the link is down.
@@ -246,15 +400,13 @@ pub(crate) async fn run(
         commands,
         client,
         eventloop,
-        receipts,
+        shared,
         flush_timeout,
         redirect,
     } = conn;
     let (end_tx, end_rx) = watch::channel(End::Running);
     let (done_tx, done_rx) = watch::channel(false);
-    let (wire_tx, wire_rx) = watch::channel(Wire::Down);
-    let progress = Notify::new();
-    let track = receipts.then(|| Mutex::new(Track::default()));
+    let wire_rx = shared.wire.subscribe();
     let driver = async move {
         let res = driver.await;
         let _ = done_tx.send(true);
@@ -262,24 +414,13 @@ pub(crate) async fn run(
     };
     let poll_inbox = inbox.clone();
     let poller = async {
-        poll(
-            eventloop,
-            poll_inbox,
-            end_rx,
-            done_rx,
-            &wire_tx,
-            &progress,
-            track.as_ref(),
-            redirect,
-        )
-        .await;
-        wire_tx.send_replace(Wire::Ended);
+        poll(eventloop, poll_inbox, end_rx, done_rx, &shared, redirect).await;
+        shared.wire.send_replace(Wire::Ended);
     };
     let exec = Executor {
         client,
         inbox,
-        track: track.as_ref(),
-        progress: &progress,
+        shared: &shared,
         flush_timeout,
     };
     let (res, (), ()) = tokio::join!(driver, exec.run(commands, end_tx, wire_rx), poller);
@@ -290,8 +431,7 @@ pub(crate) async fn run(
 pub(crate) struct Executor<'a> {
     pub(crate) client: AsyncClient,
     pub(crate) inbox: Inbox,
-    pub(crate) track: Option<&'a Mutex<Track>>,
-    pub(crate) progress: &'a Notify,
+    pub(crate) shared: &'a Shared,
     pub(crate) flush_timeout: Duration,
 }
 
@@ -311,6 +451,7 @@ impl Executor<'_> {
         end: watch::Sender<End>,
         mut wire: watch::Receiver<Wire>,
     ) {
+        let mut progress = self.shared.progress.subscribe();
         while let Some(mut cmd) = commands.recv().await {
             loop {
                 let state = match wire.wait_for(|w| *w != Wire::Down).await {
@@ -324,7 +465,7 @@ impl Executor<'_> {
                 if commands.last_is_stale(&cmd) {
                     break;
                 }
-                match try_send(&self.client, cmd, self.track) {
+                match try_send(&self.client, cmd, self.shared.track.as_ref()) {
                     Ok(()) => break,
                     Err(Unsent::Invalid(cmd)) => {
                         self.inbox.command_failed(cmd);
@@ -333,7 +474,7 @@ impl Executor<'_> {
                     Err(Unsent::Full(rest)) => {
                         cmd = rest;
                         tokio::select! {
-                            () = self.progress.notified() => {}
+                            _ = progress.changed() => {}
                             _ = wire.changed() => {}
                         }
                     }
@@ -345,36 +486,14 @@ impl Executor<'_> {
                 end.send_replace(End::Drop);
                 return;
             }
-            Some(Shutdown::Announce | Shutdown::Remove) => self.flush(&mut wire).await,
+            Some(Shutdown::Announce | Shutdown::Remove) => {
+                let outcome = self.shared.wait_drained(self.flush_timeout).await;
+                self.shared.teardown.send_replace(outcome);
+            }
             _ => {}
         }
         let _ = self.client.disconnect().await;
         end.send_replace(End::Disconnect);
-    }
-
-    /// Waits until every publish handed over was written and acknowledged,
-    /// at most `flush_timeout`, or until the link goes down. rumqttc writes
-    /// DISCONNECT without waiting for acks (state.rs:449-456), and its
-    /// `inflight()` is zero while publishes still wait in the request
-    /// channel (state.rs:333-334).
-    async fn flush(&self, wire: &mut watch::Receiver<Wire>) {
-        let Some(track) = self.track else {
-            return;
-        };
-        let deadline = tokio::time::Instant::now() + self.flush_timeout;
-        loop {
-            if lock(track).flushed() || *wire.borrow() != Wire::Up {
-                return;
-            }
-            tokio::select! {
-                () = self.progress.notified() => {}
-                _ = wire.changed() => {}
-                () = tokio::time::sleep_until(deadline) => {
-                    log::warn!("reason=flushTimeout");
-                    return;
-                }
-            }
-        }
     }
 }
 
@@ -476,17 +595,16 @@ pub(crate) fn next_backoff(current: Duration) -> Duration {
 /// drops the event loop, so the executor's pending requests fail at once
 /// instead of waiting for a reconnect. While the link is down, `redirect`
 /// may replace the event loop's options before the next attempt.
-#[allow(clippy::too_many_arguments)]
 async fn poll(
     mut eventloop: EventLoop,
     inbox: Inbox,
     mut end: watch::Receiver<End>,
     mut done: watch::Receiver<bool>,
-    wire: &watch::Sender<Wire>,
-    progress: &Notify,
-    track: Option<&Mutex<Track>>,
+    shared: &Shared,
     mut redirect: Option<Redirect>,
 ) {
+    let track = shared.track.as_ref();
+    let wire = &shared.wire;
     let mut backoff = BACKOFF_MIN;
     let mut up = false;
     loop {
@@ -544,7 +662,7 @@ async fn poll(
                     if let Some(r) = r {
                         inbox.receipt(r);
                     }
-                    progress.notify_one();
+                    shared.progressed();
                 }
             }
             Ok(rumqttc::Event::Outgoing(Outgoing::Disconnect)) => return,
@@ -562,7 +680,7 @@ async fn poll(
                         inbox.receipt(r);
                     }
                 }
-                progress.notify_one();
+                shared.progressed();
             }
             Err(e) => {
                 log::warn!(
@@ -784,12 +902,9 @@ mod tests {
         .expect("device");
         let (end_tx, end_rx) = watch::channel(End::Running);
         let (_done_tx, done_rx) = watch::channel(false);
-        let wire: &'static watch::Sender<Wire> = Box::leak(Box::new(watch::channel(Wire::Down).0));
-        let progress: &'static Notify = Box::leak(Box::new(Notify::new()));
-        let mut up = wire.subscribe();
-        let poller = tokio::spawn(poll(
-            eventloop, dev.inbox, end_rx, done_rx, wire, progress, None, None,
-        ));
+        let shared: &'static Shared = Box::leak(Box::new(Shared::new(false)));
+        let mut up = shared.wire.subscribe();
+        let poller = tokio::spawn(poll(eventloop, dev.inbox, end_rx, done_rx, shared, None));
         up.wait_for(|w| *w == Wire::Up)
             .await
             .expect("poller running");
@@ -846,20 +961,10 @@ mod tests {
         .expect("device");
         let (_end_tx, end_rx) = watch::channel(End::Running);
         let (_done_tx, done_rx) = watch::channel(false);
-        let wire: &'static watch::Sender<Wire> = Box::leak(Box::new(watch::channel(Wire::Down).0));
-        let progress: &'static Notify = Box::leak(Box::new(Notify::new()));
-        let track: &'static Mutex<Track> = Box::leak(Box::new(Mutex::new(Track::default())));
-        let mut link = wire.subscribe();
-        tokio::spawn(poll(
-            eventloop,
-            dev.inbox,
-            end_rx,
-            done_rx,
-            wire,
-            progress,
-            Some(track),
-            None,
-        ));
+        let shared: &'static Shared = Box::leak(Box::new(Shared::new(true)));
+        let track = shared.track.as_ref().expect("tracked");
+        let mut link = shared.wire.subscribe();
+        tokio::spawn(poll(eventloop, dev.inbox, end_rx, done_rx, shared, None));
         let publish = |topic: &str, payload: Vec<u8>| {
             Command::publish(topic, payload, ebus_mqtt::QoS::AtLeastOnce, true)
         };
@@ -889,6 +994,7 @@ mod tests {
         )
         .expect("handed");
         let tracked = async {
+            let mut progress = shared.progress.subscribe();
             loop {
                 {
                     let t = lock(track);
@@ -896,7 +1002,7 @@ mod tests {
                         return;
                     }
                 }
-                progress.notified().await;
+                progress.changed().await.expect("poller running");
             }
         };
         assert!(
@@ -984,17 +1090,14 @@ mod tests {
         let (done_tx, done_rx) = watch::channel(false);
         // Kept for the test's lifetime, so the poll loop keeps running.
         Box::leak(Box::new((end_tx, done_tx)));
-        let wire: &'static watch::Sender<Wire> = Box::leak(Box::new(watch::channel(Wire::Down).0));
-        let progress: &'static Notify = Box::leak(Box::new(Notify::new()));
-        let link = wire.subscribe();
+        let shared: &'static Shared = Box::leak(Box::new(Shared::new(false)));
+        let link = shared.wire.subscribe();
         tokio::spawn(poll(
             eventloop,
             dev.inbox,
             end_rx,
             done_rx,
-            wire,
-            progress,
-            None,
+            shared,
             Some(Redirect::new(hook, None)),
         ));
         link

@@ -10,6 +10,8 @@ use alloc::{
 };
 use core::fmt;
 
+use super::{ValueError, ValueRef};
+
 use serde_json::Value;
 
 use crate::Id;
@@ -386,6 +388,9 @@ pub(super) struct Model {
     pub added: Vec<u16>,
     pub removed: Vec<RemovedDev>,
     pub removed_slots: Vec<RemovedSlot>,
+    /// Slots whose value `Reconfigure::set_value` set during this commit, so
+    /// the commit publishes them before it re-announces the prior state.
+    pub value_set: BTreeSet<u32>,
 }
 
 /// A valid extension id: dot-separated segments of `a-z`, `0-9` and `-`,
@@ -541,6 +546,7 @@ impl Model {
             added: Vec::new(),
             removed: Vec::new(),
             removed_slots: Vec::new(),
+            value_set: BTreeSet::new(),
         };
         m.insert_device(None, root_id, spec)?;
         Ok(m)
@@ -679,6 +685,7 @@ impl Model {
         self.added.clear();
         self.removed.clear();
         self.removed_slots.clear();
+        self.value_set.clear();
     }
 
     /// Rebuilds `d`'s description; true when its content changed.
@@ -847,6 +854,9 @@ impl Model {
 /// [`Tree::reconfigure`](super::Tree::reconfigure).
 pub struct Reconfigure<'a> {
     pub(super) m: &'a mut Model,
+    /// The encoding buffer [`Reconfigure::set_value`] writes through; empty
+    /// until the first call, so a commit that sets no value allocates none.
+    pub(super) scratch: String,
 }
 
 impl fmt::Debug for Reconfigure<'_> {
@@ -869,6 +879,43 @@ impl Reconfigure<'_> {
     /// A property's value topic.
     pub fn topic(&self, slot: SlotId) -> Option<&str> {
         self.m.slot(slot).map(|s| s.topic.as_str())
+    }
+
+    /// Gives a property its value within the commit, so the commit publishes
+    /// it before it re-announces the device's prior state.
+    ///
+    /// A property added to a device that is already announced otherwise gets
+    /// its value from [`Tree::set_value`](super::Tree::set_value) after the
+    /// commit has returned, which puts the value behind the `$state=ready`
+    /// that vouches for it; the convention defines `ready` as the state in
+    /// which a device has sent its attributes, nodes, properties "and their
+    /// values" (convention.md:279). A value set here is published with the
+    /// rest of the commit, after the `$description` that declares it and
+    /// before the closing `$state`.
+    ///
+    /// Refused as `Tree::set_value` refuses: `ValueError::Gone` for a slot
+    /// this commit does not hold, `ValueError::IsEvent` for a non-retained
+    /// property, and the datatype and `$format` checks.
+    pub fn set_value(&mut self, slot: SlotId, v: ValueRef<'_>) -> Result<(), ValueError> {
+        let s = self.m.slot(slot).ok_or(ValueError::Gone)?;
+        if !s.spec.retained {
+            return Err(ValueError::IsEvent);
+        }
+        let fp = super::check(s, v)?;
+        let mut out = core::mem::take(&mut self.scratch);
+        out.clear();
+        let written = super::write_value(&mut out, s, v);
+        self.scratch = out;
+        written?;
+        let slot_mut = self.m.slot_mut(slot).ok_or(ValueError::Gone)?;
+        slot_mut.payload.clear();
+        slot_mut
+            .payload
+            .reserve(self.scratch.len().max(super::PAYLOAD_ROOM));
+        slot_mut.payload.push_str(&self.scratch);
+        slot_mut.fp = Some(fp);
+        self.m.value_set.insert(slot.index);
+        Ok(())
     }
 
     /// Adds a child device under `parent`.

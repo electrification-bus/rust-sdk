@@ -2,7 +2,7 @@
   "$schema": "https://ebus.energy/schemas/conformance-vectors.json",
   "suite": "payloads/datetime",
   "version": "0.1",
-  "generator": "rust-sdk tools/gen_vectors.py from python-sdk 0.26.0",
+  "generator": "rust-sdk tools/gen_vectors.py from python-sdk 0.29.0",
   "cases": [
     {
       "id": "datetime-calendar",
@@ -222,7 +222,7 @@
     },
     {
       "id": "datetime-ordinal-366-non-leap",
-      "source": "homie-5:convention.md#datetime (convention.md:132) defers to ISO 8601-1: ordinal day 366 only in a leap year; python-sdk#110 item 3",
+      "source": "homie-5:convention.md#datetime (convention.md:132) defers to ISO 8601-1: ordinal day 366 only in a leap year",
       "input": {
         "datatype": "datetime",
         "payload": "2023-366"
@@ -270,7 +270,7 @@
     },
     {
       "id": "datetime-week-day",
-      "source": "homie-5:convention.md#datetime (convention.md:132) defers to ISO 8601-1: week 53 only in a year with 53 ISO weeks (1 January a Thursday, or a leap year whose 1 January is a Wednesday); python-sdk#110 item 3",
+      "source": "homie-5:convention.md#datetime (convention.md:132) defers to ISO 8601-1: week 53 only in a year with 53 ISO weeks (1 January a Thursday, or a leap year whose 1 January is a Wednesday)",
       "input": {
         "datatype": "datetime",
         "payload": "2024-W53-7"
@@ -282,7 +282,7 @@
     },
     {
       "id": "datetime-week-basic",
-      "source": "homie-5:convention.md#datetime (convention.md:132) defers to ISO 8601-1: week 53 only in a year with 53 ISO weeks (1 January a Thursday, or a leap year whose 1 January is a Wednesday); python-sdk#110 item 3",
+      "source": "homie-5:convention.md#datetime (convention.md:132) defers to ISO 8601-1: week 53 only in a year with 53 ISO weeks (1 January a Thursday, or a leap year whose 1 January is a Wednesday)",
       "input": {
         "datatype": "datetime",
         "payload": "2024W537"
@@ -810,7 +810,7 @@
     },
     {
       "id": "datetime-hour-24-minutes",
-      "source": "homie-5:convention.md#datetime (convention.md:132) defers to ISO 8601-1, where hour 24 is only the end of a day (minutes, seconds and any fraction zero); python-sdk#110 item 3",
+      "source": "homie-5:convention.md#datetime (convention.md:132) defers to ISO 8601-1, where hour 24 is only the end of a day (minutes, seconds and any fraction zero)",
       "input": {
         "datatype": "datetime",
         "payload": "2024-01-01T24:30"
@@ -822,7 +822,7 @@
     },
     {
       "id": "datetime-hour-24-second",
-      "source": "homie-5:convention.md#datetime (convention.md:132) defers to ISO 8601-1, where hour 24 is only the end of a day (minutes, seconds and any fraction zero); python-sdk#110 item 3",
+      "source": "homie-5:convention.md#datetime (convention.md:132) defers to ISO 8601-1, where hour 24 is only the end of a day (minutes, seconds and any fraction zero)",
       "input": {
         "datatype": "datetime",
         "payload": "2024-03-01T24:00:01"
@@ -834,7 +834,7 @@
     },
     {
       "id": "datetime-hour-24-fraction",
-      "source": "homie-5:convention.md#datetime (convention.md:132) defers to ISO 8601-1, where hour 24 is only the end of a day (minutes, seconds and any fraction zero); python-sdk#110 item 3",
+      "source": "homie-5:convention.md#datetime (convention.md:132) defers to ISO 8601-1, where hour 24 is only the end of a day (minutes, seconds and any fraction zero)",
       "input": {
         "datatype": "datetime",
         "payload": "2024-03-01T24:00:00.5"
@@ -846,7 +846,7 @@
     },
     {
       "id": "datetime-hour-24-hour-fraction",
-      "source": "homie-5:convention.md#datetime (convention.md:132) defers to ISO 8601-1, where hour 24 is only the end of a day (minutes, seconds and any fraction zero); python-sdk#110 item 3",
+      "source": "homie-5:convention.md#datetime (convention.md:132) defers to ISO 8601-1, where hour 24 is only the end of a day (minutes, seconds and any fraction zero)",
       "input": {
         "datatype": "datetime",
         "payload": "2024-03-01T24,5"
@@ -870,7 +870,7 @@
     },
     {
       "id": "datetime-ordinal-366-century",
-      "source": "homie-5:convention.md#datetime (convention.md:132) defers to ISO 8601-1: ordinal day 366 only in a leap year; python-sdk#110 item 3",
+      "source": "homie-5:convention.md#datetime (convention.md:132) defers to ISO 8601-1: ordinal day 366 only in a leap year",
       "input": {
         "datatype": "datetime",
         "payload": "1900-366"
@@ -930,7 +930,7 @@
     },
     {
       "id": "datetime-week-53-2021",
-      "source": "homie-5:convention.md#datetime (convention.md:132) defers to ISO 8601-1: week 53 only in a year with 53 ISO weeks (1 January a Thursday, or a leap year whose 1 January is a Wednesday); python-sdk#110 item 3",
+      "source": "homie-5:convention.md#datetime (convention.md:132) defers to ISO 8601-1: week 53 only in a year with 53 ISO weeks (1 January a Thursday, or a leap year whose 1 January is a Wednesday)",
       "input": {
         "datatype": "datetime",
         "payload": "2021-W53"
@@ -942,7 +942,7 @@
     },
     {
       "id": "datetime-week-53-2024",
-      "source": "homie-5:convention.md#datetime (convention.md:132) defers to ISO 8601-1: week 53 only in a year with 53 ISO weeks (1 January a Thursday, or a leap year whose 1 January is a Wednesday); python-sdk#110 item 3",
+      "source": "homie-5:convention.md#datetime (convention.md:132) defers to ISO 8601-1: week 53 only in a year with 53 ISO weeks (1 January a Thursday, or a leap year whose 1 January is a Wednesday)",
       "input": {
         "datatype": "datetime",
         "payload": "2024-W53"

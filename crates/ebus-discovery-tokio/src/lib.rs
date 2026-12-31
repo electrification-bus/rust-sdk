@@ -80,6 +80,9 @@ pub enum Error {
     HostName(String),
     /// The backend refused or failed an operation.
     Backend(String),
+    /// [`MdnsSdOptions::interfaces`] names no interface this host has. The
+    /// string lists the entries that matched nothing.
+    NoSuchInterface(String),
     /// The backend, or the advertiser's task, has stopped.
     Closed,
 }
@@ -95,6 +98,7 @@ impl fmt::Display for Error {
             Self::Txt(_) => f.write_str("invalid advertisement"),
             Self::HostName(e) => write!(f, "host name: {e}"),
             Self::Backend(e) => write!(f, "mDNS backend: {e}"),
+            Self::NoSuchInterface(e) => write!(f, "no such interface: {e}"),
             Self::Closed => f.write_str("the mDNS backend has stopped"),
         }
     }

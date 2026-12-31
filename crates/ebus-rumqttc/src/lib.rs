@@ -61,7 +61,7 @@ use std::time::Duration;
 pub use ebus_homie_tokio;
 pub use rumqttc;
 
-pub use conn::Reresolve;
+pub use conn::{Delivery, Reresolve, Teardown};
 pub use device::{DeviceTask, PairTask, RunningDevice, RunningPair, device, pair};
 
 use ebus_homie_tokio::ebus_homie::controller::{Config, ConfigError};
@@ -159,7 +159,7 @@ pub fn controller(
 }
 
 /// `ebus-controller-` and 16 random hex digits, after python-sdk's
-/// `homie-controller-{uuid}` (homie.py:3870).
+/// `homie-controller-{uuid}` (homie.py:4257).
 pub fn controller_client_id() -> String {
     let mut h = RandomState::new().build_hasher();
     h.write_u128(
@@ -212,7 +212,7 @@ impl ControllerTask {
             commands,
             client,
             eventloop,
-            receipts: false,
+            shared: std::sync::Arc::new(conn::Shared::new(false)),
             flush_timeout: Duration::ZERO,
             redirect: reresolve.map(|f| conn::Redirect::new(f, None)),
         };
@@ -227,7 +227,7 @@ mod tests {
     use conn::{BACKOFF_MIN, Executor, REQUEST_CAPACITY, Unsent, Wire, next_backoff};
     use ebus_homie_tokio::ebus_mqtt::{self, Command};
     use rumqttc::{Request, SubscribeFilter};
-    use tokio::sync::{Notify, watch};
+    use tokio::sync::watch;
 
     fn try_send(client: &AsyncClient, cmd: Command) -> Result<(), Unsent> {
         conn::try_send(client, cmd, None)
@@ -367,13 +367,13 @@ mod tests {
         tokio::spawn(a.driver.run());
         let (client, mut el) = AsyncClient::new(MqttOptions::new("t", "localhost", 1883), 16);
         let (end_tx, _end_rx) = watch::channel(conn::End::Running);
-        let (wire_tx, wire_rx) = watch::channel(Wire::Down);
-        let progress = Notify::new();
+        let shared = conn::Shared::new(false);
+        let wire_tx = &shared.wire;
+        let wire_rx = shared.wire.subscribe();
         let exec = Executor {
             client,
             inbox: a.inbox,
-            track: None,
-            progress: &progress,
+            shared: &shared,
             flush_timeout: Duration::ZERO,
         }
         .run(a.commands, end_tx, wire_rx);

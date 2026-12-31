@@ -1,10 +1,25 @@
 {
   "$schema": "https://ebus.energy/schemas/ebus-spec.json",
   "spec_repo": "https://github.com/electrification-bus/specification",
-  "synced_commit": "7ee7ca93b19c3de3d61be44f01887ba9557dd803",
-  "synced_date": "2026-08-20",
+  "synced_commit": "d85c99c48c46ab64557afcbe209994b030313e97",
+  "synced_date": "2026-12-29",
   "role": "library",
-  "framework": "0.9",
-  "supports": ["mdns-discovery", "broker-hosting"],
-  "implements": {}
+  "framework": "0.11",
+  "supports": [
+    "parent-child-model",
+    "device-topology",
+    "node-capability-structure",
+    "capability-type-identifiers",
+    "device-type-discriminator",
+    "scalar-datatypes",
+    "json-datatype",
+    "settable-properties",
+    "empty-string-encoding",
+    "mqtt-homie-transport",
+    "mdns-discovery",
+    "broker-hosting",
+    "tls"
+  ],
+  "implements": {},
+  "notes": "role=library: the crates provide the framework mechanisms (supports) and no capability or device data model, so implements is empty. Excluded framework features: jsonschema-format, because a json property's $format is carried on the wire and handed to the application (Property::format, SetRequest::format, DeviceView::description, datatype::json_format_fields) but nothing is validated against it; rest-configuration, not implemented; mtls-client-auth, since ebus-rumqttc forwards rumqttc's TLS features and exposes no client-certificate API of its own; and proxy-publishers, which needs no mechanism the crates lack but is not exercised. node-capability-structure, capability-type-identifiers and device-type-discriminator are supported generically through DeviceSpec::typed and NodeSpec::typed, which carry any $description type. The ebus_version TXT default (EBUS_VERSION in ebus-discovery) is a separate decision from this pin: it stays at 0.9 so rust-sdk and python-service-discovery advertise the same value on one bus, and moves when that library moves. Requirement 15, the framework 0.11 MUST that a device-role entity republish its full retained representation on every successful broker connection, is satisfied: Tree::handle_link refreshes on every Link::Up whatever session_present says, Step::Value republishes the cached payload with no comparison against what was sent, Step::Init opens init only when the description hash differs from its memo, and a removed or unannounced device is not republished."
 }

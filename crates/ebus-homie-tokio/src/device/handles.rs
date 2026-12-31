@@ -243,6 +243,22 @@ impl<T: HomieValue + Send + Sync> Property<T> {
         self.s.id
     }
 
+    /// The property's effective `$format`, or `None` when it has none or
+    /// the property was removed.
+    ///
+    /// On a `json` property this is the JSON Schema the device advertises as
+    /// its control surface. The SDK checks a `/set` for JSON well-formedness
+    /// and for an array or object (convention.md:395), and does not check it
+    /// against this schema: a handler that needs the schema enforced
+    /// validates [`SetRequest::value`] against it and
+    /// [`reject`](SetRequest::reject)s what it forbids.
+    pub fn format(&self) -> Option<String> {
+        self.s
+            .with_check(|c| c.format().map(str::to_owned))
+            .ok()
+            .flatten()
+    }
+
     /// The value last set, or `None`.
     pub fn get(&self) -> Option<T> {
         self.s.value.borrow().clone()
@@ -295,6 +311,11 @@ impl<T: HomieValue + Send + Sync> Settable<T> {
     /// As [`Property::clear`].
     pub fn clear(&self) -> Result<(), ValueError> {
         self.prop.clear()
+    }
+
+    /// As [`Property::format`].
+    pub fn format(&self) -> Option<String> {
+        self.prop.format()
     }
 
     /// The value last set, or `None`.
@@ -391,6 +412,13 @@ impl<T: HomieValue + Send + Sync> SetRequest<T> {
         &self.value
     }
 
+    /// As [`Property::format`]: the property's `$format`, which on a `json`
+    /// property is the JSON Schema a handler enforcing its own control
+    /// surface validates against.
+    pub fn format(&self) -> Option<String> {
+        self.prop.format()
+    }
+
     /// The payload as received.
     pub fn raw(&self) -> &[u8] {
         &self.raw
@@ -428,10 +456,13 @@ impl<T: HomieValue + Send + Sync> SetRequest<T> {
     }
 
     /// Refuses the command: nothing is published, and the refusal is logged
-    /// with `reason=propertySetRejected`.
+    /// with `reason=propertySetRefused`, as python-sdk logs a `SetRefused`
+    /// (homie.py). It is a different reason from the core's
+    /// `propertySetRejected`, which is a payload the datatype or `$format`
+    /// turned away before any handler saw it.
     pub fn reject(self, why: &str) {
         log::info!(
-            "reason=propertySetRejected,topic={},why={why}",
+            "reason=propertySetRefused,topic={},why={why}",
             self.prop.s.topic
         );
     }
@@ -871,6 +902,37 @@ impl<'b> ReconfigureHandles<'_, 'b> {
         spec: PropSpec,
     ) -> Result<Property<T>, BuildError> {
         add_slot::<T>(self.core, self.reg, node, id, spec, false).map(|(p, _)| p)
+    }
+
+    /// Gives a property its value within the commit, so the commit
+    /// publishes it after the `$description` that declares it and before the
+    /// `$state` that vouches for it.
+    ///
+    /// A property added to a device that is already announced otherwise gets
+    /// its value from [`Property::set`] once the commit has returned, which
+    /// puts the value behind `$state=ready`; the convention defines `ready`
+    /// as the state in which a device has sent its properties "and their
+    /// values" (convention.md:279).
+    ///
+    /// ```no_run
+    /// # use ebus_homie_tokio::device::{NodeIdx, PropSpec, ReconfigureHandles};
+    /// # fn add(h: &mut ReconfigureHandles<'_, '_>, node: NodeIdx)
+    /// #     -> Result<(), Box<dyn std::error::Error>> {
+    /// let watts = h.property::<f64>(node, "active-power", PropSpec::new().unit("W"))?;
+    /// h.set_value(&watts, 0.0)?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn set_value<T: HomieValue + Send + Sync>(
+        &mut self,
+        prop: &Property<T>,
+        v: T,
+    ) -> Result<(), ValueError> {
+        self.core.set_value(prop.slot(), v.as_value())?;
+        // The tree holds the value now, so the handle's own view has to as
+        // well: `Property::get` reads the handle, not the tree.
+        prop.s.value.send_replace(Some(v));
+        Ok(())
     }
 
     /// Adds a settable retained property and returns its handle.

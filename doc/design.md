@@ -15,7 +15,7 @@ rust-sdk implements the eBus device and controller roles in Rust: Homie 5 over M
 
 ## Core rules
 
-- Input that changes nothing produces nothing: no event, no command, no snapshot republish, and no copy of held state. Two exceptions are deliberate. A SUBSCRIBE for a filter already held is sent again to make the broker replay its retained messages: the `$description` end-of-burst marker, re-pacing after a clean or untrusted link-up, stuck healing, dropped-message healing, the replay after a rejected description, a removed device that returns while its filters are still held, and the retry of a failed SUBSCRIBE. A `retained: false` property emits `PropertyEvent` for every message, since each one is an event.
+- Input that changes nothing produces nothing: no event, no command, no snapshot republish, and no copy of held state. Three exceptions are deliberate. The whole-tree refresh on every link-up republishes every retained value whether or not it changed, which framework requirement 15 MUSTs (see below). A SUBSCRIBE for a filter already held is sent again to make the broker replay its retained messages: the `$description` end-of-burst marker, re-pacing after a clean or untrusted link-up, stuck healing, dropped-message healing, the replay after a rejected description, a removed device that returns while its filters are still held, and the retry of a failed SUBSCRIBE. A `retained: false` property emits `PropertyEvent` for every message, since each one is an event.
 - Core crates (`ebus-homie`, `ebus-mqtt`, `ebus-discovery`) perform no I/O and depend on no async runtime, clock or lock. Callers pass input in, take output out, and supply the time.
 - Features: `std` (default, implies `alloc`), `alloc`, or neither. CI builds the core crates for `thumbv7em-none-eabihf` with no features and with `alloc` ([ci.yml](../.github/workflows/ci.yml)).
 - Library code returns errors and must not panic on any input; `unwrap`, `expect` and the panicking macros appear only in tests.
@@ -25,9 +25,11 @@ rust-sdk implements the eBus device and controller roles in Rust: Homie 5 over M
 
 ## Spec compliance
 
-The [Homie 5 convention](https://homieiot.github.io/) and the [eBus specification](https://github.com/electrification-bus/specification) (`framework.md`) define wire behavior; where code and spec disagree, the spec wins. Citations below are `framework.md:LINE` at the commit in [.ebus-spec.json](../.ebus-spec.json); `convention.md:LINE` at [homieiot/convention](https://github.com/homieiot/convention) `7edc221`; `homie.py:LINE` at [python-sdk](https://github.com/electrification-bus/python-sdk) `0168eb5`; and `client.py:LINE` at [ebus-mqtt-client](https://github.com/electrification-bus/ebus-mqtt-client) `db88fc1`.
+The [Homie 5 convention](https://homieiot.github.io/) and the [eBus specification](https://github.com/electrification-bus/specification) (`framework.md`) define wire behavior; where code and spec disagree, the spec wins. Citations below are `framework.md:LINE` at the commit in [.ebus-spec.json](../.ebus-spec.json); `convention.md:LINE` at [homieiot/convention](https://github.com/homieiot/convention) `7edc221`; `homie.py:LINE` at [python-sdk](https://github.com/electrification-bus/python-sdk) `4713cc3` (0.29.0); and `client.py:LINE` at [ebus-mqtt-client](https://github.com/electrification-bus/ebus-mqtt-client) `2f1fd52` (0.9.0). Each hash carries the release it tags, so a stale pin is visible without resolving the hash.
 
-Where the spec leaves a choice open, rust-sdk follows python-sdk: JSON key order and `json.dumps` formatting, float payload formatting, the `$description` `version` value, `Problem` reason strings, subscription pacing constants, and the `reason=camelCase,key=value` log format with python's reason strings. Where python-sdk deviates from the spec, rust-sdk follows the spec and the deviation is listed in [python-sdk#110](https://github.com/electrification-bus/python-sdk/issues/110). That covers effective state (python propagates any non-ready root state), integers that step rounding takes past 64 bits, and some `datetime` and `json` edge cases ([vectors/README.md](../vectors/README.md)).
+A `json` property's `$format` carries a JSON Schema (convention.md:395), and rust-sdk checks neither an inbound `/set` nor `Controller::set` against it: a `json` value is checked for well-formedness and for being an array or object, and the schema is carried on the wire and handed to the application through `Property::format`, `Settable::format`, `SetRequest::format` and, on the consumer side, `DeviceView::description`. `datatype::json_format_fields` reads that schema's top-level `properties` into `JsonFieldConstraint`s, as python-sdk's `json_format_field` reads them: `anyOf`, `oneOf` and nested objects are not decomposed, so a `shed/policy` schema reports `algorithm` and `parameters` and not the thresholds inside `parameters`. The convention permits this (convention.md:684: a device that cannot parse the schema skips validation), and python-sdk's own check is off unless its optional `jsonschema` extra is installed. `capabilities/flex.md` puts the obligation to send only what a schema permits on the controller application, which is where the schema is handed to.
+
+Where the spec leaves a choice open, rust-sdk follows python-sdk: JSON key order and `json.dumps` formatting, float payload formatting, the `$description` `version` value, `Problem` reason strings, subscription pacing constants, and the `reason=camelCase,key=value` log format with python's reason strings. Where python-sdk deviates from the spec, rust-sdk follows the spec. One divergence stands at the pinned commits: a `json` payload holding an integer outside `i64` and `u64`, which rust-sdk refuses as `jsonInvalid` because `serde_json::Value` cannot hold it and python-sdk accepts and republishes ([vectors/README.md](../vectors/README.md)).
 
 ## ebus-homie codec
 
@@ -49,7 +51,7 @@ The controller is a sans-IO state machine in `ebus-homie::controller` (alloc), i
 
 | Crate | Additions |
 |---|---|
-| `ebus-mqtt` | `QoS`, `Instant`, `Message<'a>`, `Command`, `Link`, `LastWill`; `filter::{is_valid_filter, is_valid_topic, matches, overlap}` (`overlap` ported from ebus-mqtt-client `_filters_overlap`, client.py:65-85); `FilterLedger` |
+| `ebus-mqtt` | `QoS`, `Instant`, `Message<'a>`, `Command`, `Link`, `LastWill`; `filter::{is_valid_filter, is_valid_topic, matches, overlap}` (`overlap` ported from ebus-mqtt-client `_filters_overlap`, client.py:79-99); `FilterLedger` |
 | `ebus-homie` | `controller` module; `datatype::check_value`; optional `log` feature |
 | `ebus-homie-tokio` | `attach_controller()`, `Inbox`, `ControllerDriver`, `ControllerHandle`, `EventReceiver`. tokio features `sync`, `time`, `macros`; also `bytes` 1, `log` 0.4 and `rpds` |
 | `ebus-rumqttc` | `controller()`: driver plus rumqttc 0.25 `EventLoop` poller plus command executor; `controller_client_id()`. rumqttc with `default-features = false`; pass-through features `rustls` and `native-tls` |
@@ -266,19 +268,19 @@ Snapshots are copy-on-write: the driver republishes `Arc<Snapshot>` through a `w
 
 | Mode | Subscriptions |
 |---|---|
-| `Wildcard` (default) | `{domain}/5/+/$state` with domain `ebus` (framework.md:85, 359-363); `Domain::Any` uses `+/5/+/$state` (convention.md:161-162). Devices are keyed by (domain, id); `/set` goes to the device's own domain. |
+| `Wildcard` (default) | `{domain}/5/+/$state` with domain `ebus` (framework.md:85, 378-382); `Domain::Any` uses `+/5/+/$state` (convention.md:161-162). Devices are keyed by (domain, id); `/set` goes to the device's own domain. |
 | `Device(id)` | That device's `$state`, `$description`, `+/+`, `+/+/$target`, plus `{root}/$state` once its description names a `root` (convention.md:258-260). |
-| `Tree{root}` | The root unpaced, its descendants paced; each device's own `$state` is subscribed (convention.md:259-260). A device's declared children are reconciled when its `$state` changes to `ready` and when its description changes while it is `ready` (python homie.py:4522-4527, 4678-4687); removal is leaves-first with a visited set; a declared child removed by a zero-length `$state` that returns is re-adopted; a child another tracked parent already declares is not subscribed again. |
+| `Tree{root}` | The root unpaced, its descendants paced; each device's own `$state` is subscribed (convention.md:259-260). A device's declared children are reconciled when its `$state` changes to `ready` and when its description changes while it is `ready` (python homie.py:4915-4920, 5076-5085); removal is leaves-first with a visited set; a declared child removed by a zero-length `$state` that returns is re-adopted; a child another tracked parent already declares is not subscribed again. |
 
 A device exists once a valid `$state` arrives (convention.md:272); an unparseable `$state` is logged and creates nothing. `$description` is always subscribed per device.
 
 ### Subscriptions and pacing
 
-Pacing follows python-sdk#97 with python's constants (homie.py:3566-3576).
+Pacing follows python-sdk#97 with python's constants (homie.py:3940-3950).
 
 1. Stage one, unpaced: `{d}/$state` (non-wildcard modes) and `{d}/$description`. A `$description` that arrives before `$state` is stored.
 2. Stage two, once both are held: `{d}/+/+` and `{d}/+/+/$target`, with at most `batch_devices` (8) devices in flight owing at most `batch_values` (500) retained messages, 2 per retained property. A device over the budget is subscribed node by node (`{d}/{n}/+`, `{d}/{n}/+/$target`), with `{d}/$alert/+` in the first chunk. One step's filters go out in one `Command::Subscribe`. When a description stops declaring a node subscribed node by node, that node's filters are released.
-3. A burst ends when every owed key has arrived, or when the retained copy of the `$description` resubscribed right after the property filters arrives (MQTT 3.1.1 section 3.8.4). The marker counts when `retain != Some(false)`, as python does (homie.py:4650); with `retain: None` a live republish can end a burst early, and stuck healing bounds the overshoot.
+3. A burst ends when every owed key has arrived, or when the retained copy of the `$description` resubscribed right after the property filters arrives (MQTT 3.1.1 section 3.8.4). The marker counts when `retain != Some(false)`, as python does (homie.py:5043); with `retain: None` a live republish can end a burst early, and stuck healing bounds the overshoot.
 
 Subscriptions use QoS 2 (convention.md:45). `+/+` also carries `$alert/{id}` (to `Alert` events) and `$log/{level}` (to `log` at debug).
 
@@ -296,7 +298,7 @@ A value, `$target` or alert deleted while the controller did not hear it (the li
 
 ### Stuck healing
 
-Ported from homie.py:4317-4422. Each awaiting or draining device has a deadline of `subscribed_at + stuck_timeout` (10 s).
+Ported from homie.py:4704-4809. Each awaiting or draining device has a deadline of `subscribed_at + stuck_timeout` (10 s).
 
 | Situation | Action |
 |---|---|
@@ -323,7 +325,7 @@ Ported from homie.py:4317-4422. Each awaiting or draining device has a deadline 
 
 ### Effective state
 
-`state::effective_state` decides: only a root in `lost` overrides its tree (convention.md:262-267, 284; framework.md:419). When a root's state changes, `EffectiveStateChanged` fires for every descendant whose effective state flips.
+`state::effective_state` decides: only a root in `lost` overrides its tree (convention.md:262-267, 284; framework.md:438). When a root's state changes, `EffectiveStateChanged` fires for every descendant whose effective state flips.
 
 ### `/set` and `$broadcast`
 
@@ -339,7 +341,7 @@ Ported from homie.py:4317-4422. Each awaiting or draining device has a deadline 
 | Input | Behavior |
 |---|---|
 | `Link::Down` | Emit `Link(Down)`. Filters stay held with their wire state, and in-flight pacing work stays until the next `Up`, which discards it unless the session is trusted. |
-| `Link::Up{session_present: false}`, or `true` without `trust_session` | Drop pacing work and windows; queue the discovery filter (wildcard mode), then stage one for every known device: in wildcard mode each device paced; in device mode the device unpaced; in tree mode the root unpaced, then every other tracked device paced, since the clean session dropped the `$state` subscription that monitoring a child requires (convention.md:259-260), and the attribute filters a removed child keeps are subscribed again so a return is heard. Each device stays in stage one until a fresh `$description` arrives (homie.py:3996-4013), so values held from before the link-up do not sync it. Set `confirmed = false` everywhere and `synced = false` on every described device, arm `absent_after` and `sync_timeout`, then emit `Link(Up)`. This is ebus-mqtt-client's reconnect order (client.py:936-961). |
+| `Link::Up{session_present: false}`, or `true` without `trust_session` | Drop pacing work and windows; queue the discovery filter (wildcard mode), then stage one for every known device: in wildcard mode each device paced; in device mode the device unpaced; in tree mode the root unpaced, then every other tracked device paced, since the clean session dropped the `$state` subscription that monitoring a child requires (convention.md:259-260), and the attribute filters a removed child keeps are subscribed again so a return is heard. Each device stays in stage one until a fresh `$description` arrives (homie.py:4383-4400), so values held from before the link-up do not sync it. Set `confirmed = false` everywhere and `synced = false` on every described device, arm `absent_after` and `sync_timeout`, then emit `Link(Up)`. This is ebus-mqtt-client's reconnect order (client.py:1135-1160). |
 | `session_present: true` with `trust_session` | Keep subscriptions and pacing work, restarting the stuck deadlines; stuck healing covers gaps. Windows are dropped and nothing is cleared. |
 | A message after `Down` with no `Up` | Treated as `Up{session_present: false}`, logged as `reason=implicitLinkUp`, except that the ledger keeps its wire state, so a filter released afterward is still unsubscribed, and no window opens until the next clean link-up. The host contract still requires forwarding ConnAck. |
 
@@ -442,7 +444,7 @@ while let Some(d) = events.recv().await {
 
 The transport is MQTT over TCP, or TLS through rumqttc's rustls support (MQTTS); WebSocket transports stay off. A service on the broker's own host can use a local plaintext listener, as above.
 
-`ControllerTask::run` joins three futures: the driver; an `EventLoop::poll` loop feeding the `Inbox`, with 1-30 s backoff (client.py:155); and a command executor, separate so a full request channel cannot deadlock against `poll`. The executor hands `AsyncClient` nothing while the link is down, since rumqttc would queue it for the next connection, and uses the `try_*` calls, so a request handed over before a disconnect is either written or in the queue a clean-session CONNACK empties; a request that does not fit waits for the event loop to send something, and a filter or topic rumqttc refuses is reported through `command_failed`. After any wait the executor checks `Commands::last_is_stale` again, so no SUBSCRIBE queued before a clean link-up is sent after it, and `controller()` sets `link_up_discards_queued`. A `/set` already handed to the executor when the link drops is sent after the next link-up. After the shutdown's UNSUBSCRIBE the executor sends a DISCONNECT, and the task ends once it is written, or at once when the link is down, discarding the commands not yet written. `controller()` connects with the client id in the caller's `MqttOptions`; `ebus_rumqttc::controller_client_id()` returns `ebus-controller-` plus 16 random hex digits, after python's `homie-controller-{uuid}` (homie.py:3870).
+`ControllerTask::run` joins three futures: the driver; an `EventLoop::poll` loop feeding the `Inbox`, with 1-30 s backoff (client.py:169); and a command executor, separate so a full request channel cannot deadlock against `poll`. The executor hands `AsyncClient` nothing while the link is down, since rumqttc would queue it for the next connection, and uses the `try_*` calls, so a request handed over before a disconnect is either written or in the queue a clean-session CONNACK empties; a request that does not fit waits for the event loop to send something, and a filter or topic rumqttc refuses is reported through `command_failed`. After any wait the executor checks `Commands::last_is_stale` again, so no SUBSCRIBE queued before a clean link-up is sent after it, and `controller()` sets `link_up_discards_queued`. A `/set` already handed to the executor when the link drops is sent after the next link-up. After the shutdown's UNSUBSCRIBE the executor sends a DISCONNECT, and the task ends once it is written, or at once when the link is down, discarding the commands not yet written. `controller()` connects with the client id in the caller's `MqttOptions`; `ebus_rumqttc::controller_client_id()` returns `ebus-controller-` plus 16 random hex digits, after python's `homie-controller-{uuid}` (homie.py:4257).
 
 `device()` and `pair()` run the same three futures around a `DeviceDriver` or `PairDriver`, with the connection settings and shutdown flush given under [Device role](#device-role).
 
@@ -450,7 +452,7 @@ The transport is MQTT over TCP, or TLS through rumqttc's rustls support (MQTTS);
 
 ### Shape
 
-The device role is a sans-IO state machine, `ebus_homie::device::Tree` (alloc), with the controller's shape: `handle_*` in, `poll_*` out, time from the caller. One `Tree` owns one root device and its descendants, because one connection carries one will (convention.md:56-58) and children share the root's connection (framework.md:419). A process publishing several roots runs one `Tree` and one connection per root. In the first release a driver serves one `Tree`, so each root keeps its own driver, connection and will.
+The device role is a sans-IO state machine, `ebus_homie::device::Tree` (alloc), with the controller's shape: `handle_*` in, `poll_*` out, time from the caller. One `Tree` owns one root device and its descendants, because one connection carries one will (convention.md:56-58) and children share the root's connection (framework.md:438). A process publishing several roots runs one `Tree` and one connection per root. In the first release a driver serves one `Tree`, so each root keeps its own driver, connection and will.
 
 | Crate | Additions |
 |---|---|
@@ -590,6 +592,7 @@ impl TreeBuilder {
     pub fn set_receipts(&mut self, on: bool);
     pub fn finish(self) -> Result<Tree, BuildError>;
     // Reads: config, root, value_check(slot), topic(slot); Reconfigure also has value_check and topic
+    // Reconfigure::set_value(slot, v) gives a property its value within the commit
 }
 /// The checks set_value and emit run first, for a handle to run on its own thread.
 pub struct ValueCheck;
@@ -643,7 +646,7 @@ impl<T: HomieValue + Send + Sync> SetRequest<T> {
     pub fn raw(&self) -> &[u8];     // bytes as received
     pub fn accept(self);            // target mode: $target := raw; otherwise set(value)
     pub fn accept_as(self, v: T);   // reflect the value the device reached; target mode: $target := raw, then set(v)
-    pub fn reject(self, why: &str); // reason=propertySetRejected, nothing published
+    pub fn reject(self, why: &str); // reason=propertySetRefused, nothing published
 }
 #[derive(Clone)]
 pub struct Event<T>;
@@ -654,7 +657,7 @@ pub enum EmitError { Down, Full, Invalid(ValueError) }
 #[non_exhaustive]
 pub struct DeviceOptions { pub inbox_bytes: usize /* 4 MiB */, pub set_capacity: usize /* 16 per settable */,
     pub event_capacity: usize /* 1024 */, pub max_outstanding: usize /* 1024 */,
-    pub flush_timeout_ms: u64 /* 2000 */, pub link_up_discards_queued: bool }
+    pub flush_timeout_ms: u64 /* 5000 */, pub link_up_discards_queued: bool }
 #[derive(Clone)]
 pub struct DeviceHandle;
 impl DeviceHandle {
@@ -675,7 +678,8 @@ impl DeviceHandle {
 /// Wraps the core `Reconfigure` and registers each typed handle with the driver at commit.
 pub struct ReconfigureHandles<'a, 'b>; // &'a mut Reconfigure<'b>: the core commit's lifetime is its own
 impl<'b> ReconfigureHandles<'_, 'b> {
-    pub fn core(&mut self) -> &mut Reconfigure<'b>; // add_child, add_node, remove_*, set_format, set_unit, set_name
+    pub fn core(&mut self) -> &mut Reconfigure<'b>; // add_child, add_node, remove_*, set_format, set_unit, set_name, set_value
+    pub fn set_value<T: HomieValue + Send + Sync>(&mut self, prop: &Property<T>, v: T) -> Result<(), ValueError>;
     pub fn property<T: HomieValue + Send + Sync>(&mut self, node: NodeIdx, id: &str, spec: PropSpec) -> Result<Property<T>, BuildError>;
     pub fn settable<T: HomieValue + Send + Sync>(&mut self, node: NodeIdx, id: &str, spec: PropSpec) -> Result<Settable<T>, BuildError>;
     pub fn event<T: HomieValue + Send + Sync>(&mut self, node: NodeIdx, id: &str, spec: PropSpec) -> Result<Event<T>, BuildError>;
@@ -696,10 +700,21 @@ impl DeviceDriver { pub async fn run(self) -> Result<(), DriverError>; } // Send
 pub fn device(mqtt: rumqttc::MqttOptions, tree: TreeBuilder, opts: DeviceOptions) -> Result<RunningDevice, BuildError>;
 pub fn pair(mqtt: rumqttc::MqttOptions, tree: TreeBuilder, config: Config, opts: DeviceOptions) -> Result<RunningPair, AttachError>;
 #[non_exhaustive]
-pub struct RunningDevice { pub handle: DeviceHandle, pub task: DeviceTask }
+pub struct RunningDevice { pub handle: DeviceHandle, pub delivery: Delivery, pub task: DeviceTask }
 #[non_exhaustive]
-pub struct RunningPair { pub device: DeviceHandle, pub controller: ControllerHandle, pub events: EventReceiver, pub task: PairTask }
+pub struct RunningPair { pub device: DeviceHandle, pub controller: ControllerHandle, pub events: EventReceiver,
+    pub delivery: Delivery, pub task: PairTask }
 impl DeviceTask { pub async fn run(self) -> Result<(), Error>; } // Send; also PairTask
+
+#[derive(Clone)]
+pub struct Delivery;
+impl Delivery {
+    pub async fn drained(&self, timeout: Duration) -> bool;
+    pub fn teardown(&self) -> Teardown;
+    pub async fn teardown_settled(&self) -> Teardown;
+}
+#[non_exhaustive]
+pub enum Teardown { NotApplicable, Landed, NotLanded }
 ```
 
 A typical service:
@@ -733,13 +748,13 @@ Each slot holds its preformatted value topic (and `$target` topic), its datatype
 - On a target-mode slot every update (`set`, `progress`, `set_target`, `clear`, `accept`) instead goes to the driver in the order made, through the handles' request channel, since coalescing would merge a `progress` into a closing `set`. The core's gate still decides what is published. The handles record under the watch lock whether the last update left the slot settled (value and `$target` equal, no transition open) or cleared, so a `set` of the settled value, or a `clear` of a cleared slot, sends nothing and wakes nothing.
 - Requests from the handles are applied before a link-up is handled, so a value set before the driver runs is in the first refresh.
 - The driver drains dirty slots in batches of 256, reads each watch's latest value and calls `Tree::set_value`. Writes between drains coalesce. Values that come back (A, B, A) before a drain publish nothing.
-- The core compares fingerprints before encoding. Floats compare by `to_bits` at their own width: shortest round-trip digits are injective per width (pyfmt.rs:127-134), so equal bits mean an equal payload, and `-0.0` and `0.0` stay distinct. Integers, booleans and enum indices compare by value; strings, colors, datetimes and json compare the encoded bytes with the stored payload. A retained value equal to the last one publishes nothing (homie.py:1377); a `retained: false` property publishes every `emit`, non-retained at QoS 0 (convention.md:50).
-- The whole-tree refresh after each link-up is the one forced path (homie.py:1299-1310, python-sdk's `force=True`): it republishes every cached payload so a broker whose retained store is empty is repopulated.
+- The core compares fingerprints before encoding. Floats compare by `to_bits` at their own width: shortest round-trip digits are injective per width (pyfmt.rs:127-134), so equal bits mean an equal payload, and `-0.0` and `0.0` stay distinct. Integers, booleans and enum indices compare by value; strings, colors, datetimes and json compare the encoded bytes with the stored payload. A retained value equal to the last one publishes nothing (homie.py:1533); a `retained: false` property publishes every `emit`, non-retained at QoS 0 (convention.md:50).
+- The whole-tree refresh after each link-up is the one forced path (homie.py:1456-1467, python-sdk's `force=True`): it republishes every cached payload so a broker whose retained store is empty is repopulated. framework requirement 15 MUSTs it, with every retained value republished whether or not it changed, a `$description` that may have changed passed through `init` first, and a removed or unannounced device not republished.
 - A narrow integer type gets an implied range `$format` (`u8` is `0:255`), intersected with a declared one, so `/set` validation enforces it.
 - Floats use `write_float` (`f64`) or `write_float32` (`f32`): the shortest digits that read back as the same value at the value's own width, in python-sdk's layout.
 - An enum's fingerprint is its index. After `set_format` on an enum slot holding a value, the next value compares by payload, since an index may name another value; a typed handle hands its value to the core again at that commit.
 - A handle whose property was removed, whose tree was never attached, or whose driver ended or was dropped returns `Gone`.
-- `clear` publishes a zero-length retained payload and resets the fingerprint; a value never published publishes nothing (homie.py:1334-1336). On a target-mode slot it then clears `$target` and closes any open transition.
+- `clear` publishes a zero-length retained payload and resets the fingerprint; a value never published publishes nothing (homie.py:1491-1493). On a target-mode slot it then clears `$target` and closes any open transition.
 
 ### Lifecycle and publish order
 
@@ -751,7 +766,7 @@ Nothing is published before the first `Link::Up`. Every `Up`, the first included
 4. `$state` for each device in post-order, root last: `ready`, `sleeping`, the root's `lost` after `declare_lost`, or a child's `disconnected` or `lost`. With `receipts`, no `$state` is polled until the SUBACK of step 1 is reported.
 5. Tombstones under devices no longer in the tree, so a child removed while down is cleared after its parent's new description and state, as while up (convention.md:633-641).
 
-The order follows python's (homie.py:3055-3074): `init`, `$description`, values, alerts, then states with the root last. It differs in two ways: python publishes each device's `$state` right after its own subtree (homie.py:3063-3074), where this design publishes every description and value first and then every `$state`; and python sends `init` only for a device that is `ready` or `sleeping` and whose description changed (homie.py:3055-3056), where this design sends it for any changed description in any state. `ready` follows everything it covers and the `/set` SUBSCRIBE (convention.md:279). With `receipts` (the bundled path), it follows the SUBACK of the `/set` filters: the states wait for a `Receipt::Subscribed` matching the refresh's SUBSCRIBE, and one with `granted: false` is retried as a failed SUBSCRIBE (1-30 s backoff) while the states keep waiting. Without `receipts` (a shared connection whose host does not report SUBACKs), the states follow the SUBSCRIBE directly, relying on the broker processing one connection's packets in order, as python-sdk does (homie.py:1648-1656). After the will, the children read as `lost` through the root until the root's final `$state` (convention.md:262-267). `$description` precedes the values, so a controller checks each value on arrival without buffering early values. `session_present` changes nothing: the refresh always runs. A message while down counts as `Up{session_present: false}` (`reason=implicitLinkUp`). The driver detects such a message before routing it and delivers the `Up` itself, recording the stale-command boundary there; the core's own check covers a caller driving `Tree` directly.
+The order follows python's (homie.py:3405-3424): `init`, `$description`, values, alerts, then states with the root last. It differs in two ways: python publishes each device's `$state` right after its own subtree (homie.py:3413-3424), where this design publishes every description and value first and then every `$state`; and python sends `init` only for a device that is `ready` or `sleeping` and whose description changed (homie.py:3405-3406), where this design sends it for any changed description in any state. `ready` follows everything it covers and the `/set` SUBSCRIBE (convention.md:279). With `receipts` (the bundled path), it follows the SUBACK of the `/set` filters: the states wait for a `Receipt::Subscribed` matching the refresh's SUBSCRIBE, and one with `granted: false` is retried as a failed SUBSCRIBE (1-30 s backoff) while the states keep waiting. Without `receipts` (a shared connection whose host does not report SUBACKs), the states follow the SUBSCRIBE directly, relying on the broker processing one connection's packets in order, as python-sdk does (homie.py:1811-1819). After the will, the children read as `lost` through the root until the root's final `$state` (convention.md:262-267). `$description` precedes the values, so a controller checks each value on arrival without buffering early values. `session_present` changes nothing: the refresh always runs. A message while down counts as `Up{session_present: false}` (`reason=implicitLinkUp`). The driver detects such a message before routing it and delivers the `Up` itself, recording the stale-command boundary there; the core's own check covers a caller driving `Tree` directly.
 
 On `Link::Down` the FIFO is emptied; the next refresh regenerates everything from the slots and the tombstone set. The driver stops draining dirty slots while down and drains them all into the core before handling the next `Up`, so the refresh carries the latest values and each goes out once. `emit` while down returns `Dropped` (QoS 0 is now-or-never, convention.md:695). The driver also discards the events still queued for the core on `Down` and before the next `Up`, so an event emitted on one connection is never published on another.
 
@@ -767,9 +782,9 @@ Steady state, while up:
 | `set_presence(Sleeping)` | `sleeping` (convention.md:282-283) |
 | `raise_alert` with an id that is not a valid id | `Err(InvalidId)`, nothing published (convention.md:519) |
 | `raise_alert` with an empty message | `Err(EmptyMessage)`, nothing published: a zero-length payload deletes the alert (convention.md:519, 527) |
-| `declare_lost` | the root's retained `lost`; while down, the root's state still becomes `lost` and the next refresh publishes it (homie.py:2538-2541, 2563-2564); `set_presence(root, Ready)` returns the root to `ready` |
+| `declare_lost` | the root's retained `lost`; while down, the root's state still becomes `lost` and the next refresh publishes it (homie.py:2839-2842, 2871-2872); `set_presence(root, Ready)` returns the root to `ready` |
 
-Reconfiguration is one commit. The core rebuilds each touched device's `DeviceDescription`, validates it by round trip (`to_json`, then `parse_with_ignored` must ignore nothing, description.rs:354, 702), and computes `content_hash` (description.rs:432) only then. An unchanged hash publishes nothing. A description over `max_description_bytes` is refused and the commit rolled back. A device, node or property given no name is described with its id as its name, as python-sdk writes it (homie.py:917-919, 2174). Otherwise, while up:
+Reconfiguration is one commit. The core rebuilds each touched device's `DeviceDescription`, validates it by round trip (`to_json`, then `parse_with_ignored` must ignore nothing, description.rs:354, 702), and computes `content_hash` (description.rs:432) only then. An unchanged hash publishes nothing. A description over `max_description_bytes` is refused and the commit rolled back. A device, node or property given no name is described with its id as its name, as python-sdk writes it (homie.py:1104-1106, 2399). Otherwise, while up:
 
 | Change | Sequence |
 |---|---|
@@ -781,9 +796,9 @@ While down, a commit changes the model only; the next refresh sends `init` for e
 
 Shutdown:
 
-- `Announce`: `disconnected` for every device, post-order, root last (convention.md:280-281; homie.py:2473-2498), then DISCONNECT.
-- `Silent`: nothing published and no DISCONNECT, so the broker fires the will (homie.py:2467-2472).
-- `Remove`: the removal sequence for the whole tree, every topic cleared with the root's `$state` first, then the flush `Announce` uses, then DISCONNECT. Without a clean DISCONNECT the will would publish `lost` and re-create the root (convention.md:272; homie.py:2448-2451, 2459-2466).
+- `Announce`: `disconnected` for every device, post-order, root last (convention.md:280-281; homie.py:2757-2791), then DISCONNECT.
+- `Silent`: nothing published and no DISCONNECT, so the broker fires the will (homie.py:2751-2756).
+- `Remove`: the removal sequence for the whole tree, every topic cleared with the root's `$state` first, then the flush `Announce` uses, then DISCONNECT. Without a clean DISCONNECT the will would publish `lost` and re-create the root (convention.md:272; homie.py:2683-2687, 2736-2750).
 
 A shutdown releases every SUBACK gate, since no retry runs after it: states a refresh held for a SUBACK go out with the shutdown's own. The driver first hands the dirty slots and queued events to the core, then stops once the core has nothing left to send, or at once when the link is down; `Commands::ending` then gives the mode. A `PairDriver` stops with its device; `ControllerHandle::shutdown` on a pair unsubscribes the controller's filters and leaves the device running.
 
@@ -793,14 +808,14 @@ One `{d}/5/{dev}/+/+/set` filter for every device, settable properties or not, a
 
 | Case | Result |
 |---|---|
-| `retain == Some(true)` | ignored, `reason=propertySetRetainedIgnored` (homie.py:1563-1567; convention.md:48); `retain: None` is processed |
+| `retain == Some(true)` | ignored, `reason=propertySetRetainedIgnored` (homie.py:1721-1725; convention.md:48); `retain: None` is processed |
 | unknown device or property | ignored at debug |
 | property not settable | ignored, `reason=propertySetNotSettable` |
 | zero-length, not UTF-8, or `parse_set_payload_with(text, datatype, format, &numeric, current)` fails | `reason=propertySetRejected,problem=…`; nothing published |
 | settable's queue full | dropped, `reason=setDropped` |
 | otherwise | `DeviceEvent::Set`, delivered to the property's `next_set` |
 
-A `/set` refused with `propertySetNotSettable` or `propertySetRejected` is logged, as python-sdk logs it (homie.py:1587-1591), and counted in a counter read through `Tree::rejected_sets` and `DeviceHandle::rejected_sets`; it produces no event and wakes nothing.
+An application's own refusal, `SetRequest::reject`, is logged at INFO as `reason=propertySetRefused` with `topic` and `why`, python-sdk's reason for a `SetRefused` from the callback (homie.py). It is a different event from a payload the core turned away, and the two reasons separate them in a log the way python-sdk's do: a device said no, against a controller that sent something the `$format` forbids. A `/set` refused with `propertySetNotSettable` or `propertySetRejected` is logged, as python-sdk logs it (homie.py:1744-1749), and counted in a counter read through `Tree::rejected_sets` and `DeviceHandle::rejected_sets`; it produces no event and wakes nothing.
 
 `parse_set_payload` applies step rounding from min, then max, then the current value, and checks min/max after rounding (convention.md:399-413); `current` comes from the slot. Every accepted `/set` is delivered, including one equal to the current value, and in any device state.
 
@@ -832,7 +847,7 @@ Inside `ebus-homie-tokio`, each command carries an origin tag. Under `link_up_di
 1. Installs `last_will` (the root's `$state` = `lost`, retained, at the tree QoS) on the connection before CONNECT, as the connection's only will. A connection whose will is something else cannot host a device.
 2. Forwards ConnAck, every Publish matching the device's filters with its retain bit (or `None`), and every connection loss to the `Inbox`.
 3. Leaves subscribing `/set` and republishing after a reconnect to the SDK, and publishes nothing under the tree's topics.
-4. Sends a client-held replay of an earlier session before anything handed over after the CONNACK. rumqttc 0.10 replays `EventLoop::pending` first (eventloop.rs:115-116), so a stale replay precedes the refresh and the refresh's latest values win; this removes the replay hazards of ebus-mqtt-client GH #20 and #21 (client.py:545-556) without draining the client.
+4. Sends a client-held replay of an earlier session before anything handed over after the CONNACK. rumqttc 0.10 replays `EventLoop::pending` first (eventloop.rs:115-116), so a stale replay precedes the refresh and the refresh's latest values win; this removes the replay hazards of ebus-mqtt-client GH #20 and #21 (client.py:566-577) without draining the client.
 5. Declares in `host_filters` any filter it subscribes that matches the device's `/set` topics.
 6. Sizes its client's outgoing packet limit to at least `max_description_bytes` plus 1 KiB.
 7. Reports executor failures through `command_failed`.
@@ -841,7 +856,9 @@ Inside `ebus-homie-tokio`, each command carries an origin tag. Under `link_up_di
 
 ### Bundled path
 
-`device()` and `pair()` configure the caller's `MqttOptions` before `AsyncClient::new`: the will from `last_will()` (rumqttc 0.25 `lib.rs:569`), a clean session, inflight capped at 20 (a lower value of the caller's is kept), since mosquitto's default receive quota of 20 discards excess QoS 2 messages from a 3.1.1 client (client.py:549-552), and an outgoing packet limit of `max_description_bytes` plus 1 KiB (`lib.rs:616`), since an oversized publish fails the connection and the refresh would resend it. The broker coordinates and the client id are the caller's (see [Broker discovery](#broker-discovery)); the root id is the documented client id (homie.py:3379). `device()` and `pair()` set `TreeConfig::receipts` and `DeviceOptions::link_up_discards_queued`, and the connection reports through `Inbox::receipt` each SUBACK, each `$description` publish written (`Outgoing::Publish`), and each PUBACK or PUBCOMP of a zero-length retained publish; in a pair the controller ignores the receipts for its own SUBSCRIBEs. It matches rumqttc's packet ids in write order: a SUBSCRIBE and a tracked publish each keep one entry until written, and any other publish only advances a count. A connection error resets the tracking, since rumqttc discards every request of a clean session not yet acknowledged (eventloop.rs:127-142, 160-163), and drops every event rumqttc buffered for the lost connection except received publishes: rumqttc returns buffered events first (eventloop.rs:193) and never clears them, so an `Outgoing::Publish` queued before a failed write (state.rs:345) would otherwise be counted on the next connection. The executor moves `Command::Publish`'s topic and payload into `try_publish` and rebuilds the command from `ClientError::TryRequest` when it does not fit. For `Shutdown::Announce` and `Shutdown::Remove`, the executor counts the publishes it hands to `try_publish` and the poll loop counts the `Outgoing::Publish` events `poll` returns and records `EventLoop::state.inflight()` (rumqttc 0.25 `state.rs:132`) after each event; once `Commands::recv` returns `None`, the executor waits until every handed publish has been written and `inflight()` is zero, bounded by `flush_timeout_ms` and ended early by a lost link, and then sends DISCONNECT, so `poll` is never canceled mid-write. After `Shutdown::Silent` or `abort()`, the poll loop returns without DISCONNECT and drops the connection, so the broker publishes the will. `inflight()` alone is zero while publishes still wait in the request channel (`state.rs:333-334`, `eventloop.rs:78`), and rumqttc writes DISCONNECT without waiting for acks (`state.rs:449-456`).
+`device()` and `pair()` configure the caller's `MqttOptions` before `AsyncClient::new`: the will from `last_will()` (rumqttc 0.25 `lib.rs:569`), a clean session, inflight capped at 20 (a lower value of the caller's is kept), since mosquitto's default receive quota of 20 discards excess QoS 2 messages from a 3.1.1 client (client.py:570-573), and an outgoing packet limit of `max_description_bytes` plus 1 KiB (`lib.rs:616`), since an oversized publish fails the connection and the refresh would resend it. The broker coordinates and the client id are the caller's (see [Broker discovery](#broker-discovery)); the root id is the documented client id (homie.py:3732). `device()` and `pair()` set `TreeConfig::receipts` and `DeviceOptions::link_up_discards_queued`, and the connection reports through `Inbox::receipt` each SUBACK, each `$description` publish written (`Outgoing::Publish`), and each PUBACK or PUBCOMP of a zero-length retained publish; in a pair the controller ignores the receipts for its own SUBSCRIBEs. It matches rumqttc's packet ids in write order: a SUBSCRIBE and a tracked publish each keep one entry until written, and any other publish only advances a count. A connection error resets the tracking, since rumqttc discards every request of a clean session not yet acknowledged (eventloop.rs:127-142, 160-163), and drops every event rumqttc buffered for the lost connection except received publishes: rumqttc returns buffered events first (eventloop.rs:193) and never clears them, so an `Outgoing::Publish` queued before a failed write (state.rs:345) would otherwise be counted on the next connection. The executor moves `Command::Publish`'s topic and payload into `try_publish` and rebuilds the command from `ClientError::TryRequest` when it does not fit. For `Shutdown::Announce` and `Shutdown::Remove`, the executor counts the publishes it hands to `try_publish` and the poll loop counts the `Outgoing::Publish` events `poll` returns and records `EventLoop::state.inflight()` (rumqttc 0.25 `state.rs:132`) after each event; once `Commands::recv` returns `None`, the executor waits until every handed publish has been written and `inflight()` is zero, bounded by `flush_timeout_ms` and ended early by a lost link, and then sends DISCONNECT, so `poll` is never canceled mid-write. After `Shutdown::Silent` or `abort()`, the poll loop returns without DISCONNECT and drops the connection, so the broker publishes the will. `inflight()` alone is zero while publishes still wait in the request channel (`state.rs:333-334`, `eventloop.rs:78`), and rumqttc writes DISCONNECT without waiting for acks (`state.rs:449-456`).
+
+The same wait is what `Delivery::drained` offers mid-run, so a caller can land a batch of retained values before it reports itself ready, and the teardown records its outcome in `Delivery::teardown`: `Landed` when the backlog emptied while the link was up, `NotLanded` when the link left `Up` or `flush_timeout_ms` passed first, `NotApplicable` for `Shutdown::Silent`, `abort()` or a driver that ended without a shutdown. The link is tested before the backlog, because a lost connection resets the tracking and an empty tracker would otherwise read as drained. python-sdk reports the same three outcomes from `stop()`'s `Optional[bool]` (homie.py, 0.29.0). The progress signal the executor and every `Delivery` wait on is a `watch` counter rather than a `Notify`, so one wake-up reaches all of them.
 
 ### Backpressure and CPU levers
 
@@ -910,7 +927,7 @@ The backends live in a runtime crate because core crates perform no I/O and depe
 ```rust
 // ===== ebus-discovery (no alloc) =====
 #[non_exhaustive]
-pub enum BrokerType { SecureMqtt, MqttWss, MqttWs, Mqtt } // the spec's preference order (framework.md:330-335), the default
+pub enum BrokerType { SecureMqtt, MqttWss, MqttWs, Mqtt } // the spec's preference order (framework.md:331-336), the default
 impl BrokerType {
     pub fn as_str(self) -> &'static str;          // "_secure-mqtt._tcp", ...
     pub fn parse(service_type: &str) -> Option<Self>;
@@ -1016,7 +1033,7 @@ impl Mdns {
     pub async fn system() -> Result<Mdns, Error>;
     #[cfg(all(feature = "avahi", target_os = "linux"))]
     pub async fn avahi() -> Result<Mdns, Error>;
-    #[cfg(feature = "mdns-sd")] pub fn mdns_sd(opts: MdnsSdOptions) -> Result<Mdns, Error>; // port, loopback, interfaces
+    #[cfg(feature = "mdns-sd")] pub fn mdns_sd(opts: MdnsSdOptions) -> Result<Mdns, Error>; // port, loopback, interfaces (names or addresses)
 }
 
 /// Browses for `window` from the start and returns the accepted brokers, ranked;
@@ -1099,7 +1116,7 @@ let advertiser = advertise(&mdns, ad, HostName::Auto).await?;
 | Lists | `roles`, `device_id` and `auth_methods` split at commas, items trimmed, empty items dropped (ebus.py:156-159, 202-216) |
 | Missing keys | Listed by `EbusTxt::missing`, never a reason to drop a record (ebus.py:189-192) |
 | `protocol` | A value other than `mqtt-v5` or `mqtt-v3.1.1` is kept |
-| Building | Keys in python's order: `Identity` (ebus.py:400-438), `HttpService` (ebus.py:465-477), `BrokerService`: `txtvers` and `protocol`, then `broker` and `device_id` for `_secure-mqtt._tcp`, `path` and `subprotocol` for the WebSocket types (ebus.py:534-546; framework.md:301-326). `broker` defaults to the SRV target without its trailing dot. `ebus_version` is the `framework` value in [.ebus-spec.json](../.ebus-spec.json). `roles` is kept as given; with `brokers` not empty and no `broker-host` role (framework.md:106), building logs `reason=brokersWithoutBrokerHostRole`, as python does (_mdns_core.py:1062-1063) |
+| Building | Keys in python's order: `Identity` (ebus.py:400-438), `HttpService` (ebus.py:465-477), `BrokerService`: `txtvers` and `protocol`, then `broker` and `device_id` for `_secure-mqtt._tcp`, `path` and `subprotocol` for the WebSocket types (ebus.py:534-546; framework.md:302-327). `broker` defaults to the SRV target without its trailing dot. `ebus_version` is the `framework` value in [.ebus-spec.json](../.ebus-spec.json). `roles` is kept as given; with `brokers` not empty and no `broker-host` role (framework.md:107), building logs `reason=brokersWithoutBrokerHostRole`, as python does (_mdns_core.py:1062-1063) |
 | Checks | `check_txt` runs on every built record: an empty key, a key with `=`, a key that is not printable ASCII, or a `key=value` string over 255 bytes is an error; `TxtReport` lists strings over 200 bytes and a record over 1300 bytes, logged as warnings (ebus.py:282-311) |
 
 ### Merging sightings
@@ -1128,9 +1145,9 @@ The two stacks report differently, and `InstanceTable` turns both into one set o
 | `discovery-with-fallback`, URL configured | The discovered broker `match_configured` pairs with the URL; an unmatched broker only with `allow_unmatched`. With no match `fallback_after_ms` after the search starts, the configured broker |
 | `discovery-with-fallback`, no URL | The first ranked broker |
 
-`match_configured` matches when the configured host equals the TXT `broker` name or the SRV target (case-insensitive, trailing dot ignored), or when a configured IP equals one of the endpoint's candidate addresses, so a loopback address never matches, where python compares every advertised address; a match by address keeps the configured IP as host on a plain transport and the discovered name on TLS, and every match uses the discovered port and transport (ebus.py:712-742). The spec leaves choosing among several brokers open and forbids consumers from assuming a rule (framework.md:337); the first-ranked rule is python-service-discovery's (ebus.py:675-702), so without `wanted` rust-sdk and python pick the same broker from the same advertisements.
+`match_configured` matches when the configured host equals the TXT `broker` name or the SRV target (case-insensitive, trailing dot ignored), or when a configured IP equals one of the endpoint's candidate addresses, so a loopback address never matches, where python compares every advertised address; a match by address keeps the configured IP as host on a plain transport and the discovered name on TLS, and every match uses the discovered port and transport (ebus.py:712-742). The spec leaves choosing among several brokers open and forbids consumers from assuming a rule (framework.md:338); the first-ranked rule is python-service-discovery's (ebus.py:675-702), so without `wanted` rust-sdk and python pick the same broker from the same advertisements.
 
-The result is set `settle_ms` (3 s, python's browse timeout, mdns.py:47) after the first usable broker is seen (one the mode would select over the configured one), so each broker's every transport has been heard and an early answer of a less preferred transport, `_mqtt._tcp` in the default order, cannot win over the same broker's preferred one. `fallback_after_ms` is 15 s: python falls back after three 3 s browses separated by 3 s waits (_mdns_core.py:254-256, 288-294; ebus.py:814-818). A settle window open at that deadline runs to its end, so a matching broker first seen just before it still wins over the fallback. Sightings that change no instance change nothing, and a broker that leaves while its window is open closes the window. While no broker is found, `poll_requery` asks for a requery after 3 s, 3 s, then every 30 s, python's schedule (ebus.py:801-825), which meets "SHOULD retry periodically" (framework.md:337). `find_broker` stops browsing once the result is set.
+The result is set `settle_ms` (3 s, python's browse timeout, mdns.py:47) after the first usable broker is seen (one the mode would select over the configured one), so each broker's every transport has been heard and an early answer of a less preferred transport, `_mqtt._tcp` in the default order, cannot win over the same broker's preferred one. `fallback_after_ms` is 15 s: python falls back after three 3 s browses separated by 3 s waits (_mdns_core.py:254-256, 288-294; ebus.py:814-818). A settle window open at that deadline runs to its end, so a matching broker first seen just before it still wins over the fallback. Sightings that change no instance change nothing, and a broker that leaves while its window is open closes the window. While no broker is found, `poll_requery` asks for a requery after 3 s, 3 s, then every 30 s, python's schedule (ebus.py:801-825), which meets "SHOULD retry periodically" (framework.md:338). `find_broker` stops browsing once the result is set.
 
 With `log`, the search logs python's reason strings: `brokerDiscovered`, `brokerNotFound`, `brokerFallbackToConfigured`, `brokerTransportNotAccepted`, `brokerChosenAmongSeveral`, `brokerNotChosen` and `configuredBrokerNotDiscovered` (ebus.py:782-794; _mdns_core.py:274-293).
 
@@ -1140,11 +1157,11 @@ With `log`, the search logs python's reason strings: `brokerDiscovered`, `broker
 |---|---|---|
 | set | any | `mode`; `configured-only` without a URL is a `BrokerConfigError` |
 | unset | set | `configured-only` |
-| unset | unset | `discovery-only` (framework.md:102, 622) |
+| unset | unset | `discovery-only` (framework.md:103, 643) |
 
-The order of `accept` is the client's preference among broker types, most preferred first: a client may look for `_secure-mqtt._tcp` first and then `_mqtt._tcp`, or the reverse. Ranking, the transport a broker with several keeps, and the settle window all follow it. A type listed twice keeps its first position. With `accept` unset the order is the specification's (framework.md:330-335), narrowed as in [Broker selection](#broker-selection).
+The order of `accept` is the client's preference among broker types, most preferred first: a client may look for `_secure-mqtt._tcp` first and then `_mqtt._tcp`, or the reverse. Ranking, the transport a broker with several keeps, and the settle window all follow it. A type listed twice keeps its first position. With `accept` unset the order is the specification's (framework.md:331-336), narrowed as in [Broker selection](#broker-selection).
 
-With `mode` unset, a configured URL is used as configured (`configured-only`). `wanted` applies in `discovery-only` and in `discovery-with-fallback` without a URL; with a URL, `new` returns a `BrokerConfigError`. framework.md:622 defines the default only for the case without a URL; python uses `discovery-only` whenever the mode is unset (ebus.py:130), which would ignore a configured URL. `BrokerMode::parse` accepts the spec's spellings case-insensitively and with `_` for `-`, and rejects other values (ebus.py:110-127), the empty string included, which python parses as `discovery-only` (ebus.py:120-121); a host maps an empty setting to an unset `mode`, so the URL precedence above applies. The host builds `BrokerConfig` from its baked-in defaults overridden by its REST "MQTT broker configuration" (framework.md:93, 607).
+With `mode` unset, a configured URL is used as configured (`configured-only`). `wanted` applies in `discovery-only` and in `discovery-with-fallback` without a URL; with a URL, `new` returns a `BrokerConfigError`. framework.md:643 defines the default only for the case without a URL; python uses `discovery-only` whenever the mode is unset (ebus.py:130), which would ignore a configured URL. `BrokerMode::parse` accepts the spec's spellings case-insensitively and with `_` for `-`, and rejects other values (ebus.py:110-127), the empty string included, which python parses as `discovery-only` (ebus.py:120-121); a host maps an empty setting to an unset `mode`, so the URL precedence above applies. The host builds `BrokerConfig` from its baked-in defaults overridden by its REST "MQTT broker configuration" (framework.md:94, 628).
 
 ### Addresses and host names
 
@@ -1162,7 +1179,7 @@ All records share one instance name: the explicit name, else the first device id
 | | Avahi | mdns-sd |
 |---|---|---|
 | Host name | `HostName::Auto` only (`Own` is an error): services are added with an empty host, so the SRV target is avahi-daemon's own name, read with `GetHostNameFqdn` for the `broker` TXT | mdns-sd announces a service only with addresses for a host name it publishes itself (service_daemon.rs:5088-5106). `HostName::Auto` is `<gethostname, first label>.local.` (_mdns_core.py:893-895) where no OS responder owns that name, and `<gethostname, first label>-ebus.local.` where one does: on macOS and Windows, and on Linux when an avahi-daemon socket exists (_mdns_core.py:870-883). python-zeroconf publishing addresses under the OS responder's name made mDNSResponder rename the host to `<name>-2.local` (_mdns_core.py:20-29) |
-| Addresses | avahi-daemon's | `enable_addr_auto`, loopback interfaces disabled except in tests; `MdnsSdOptions::interfaces` limits the daemon to the interfaces it names, as python's `interfaces=` list of names does |
+| Addresses | avahi-daemon's | `enable_addr_auto`, loopback interfaces disabled except in tests; `MdnsSdOptions::interfaces` limits the daemon to the interfaces it names, reading the list as python's `select_interfaces` does: an entry that parses as an IP address selects the interface holding that address and no other address of it, any other entry is a name and selects every address of that interface. An entry no present interface matches is refused with `Error::NoSuchInterface` before the daemon binds a socket, logged as `reason=noSelectedInterface`, because mdns-sd keeps an empty interface set for a selection that matches nothing: `register_service` then announces nothing and reports nothing, so the host advertises nowhere and an `Advertiser` waits in `Registering` with no error. python's advertise path instead reads the list as a ranked candidate set and waits for one to come up; one daemon-level selection serves both paths here, so it takes the browse path's stricter rule. The `avahi` backend has no interface selection |
 | Registration | One entry group with `AVAHI_PUBLISH_NO_COOKIE`, without which Avahi adds a cookie key to the TXT (defs.h:250); committed once the server is `RUNNING` (defs.h:125-128) | One `ServiceInfo` per record |
 | Collision | `EntryGroup.StateChanged` `COLLISION`, or `org.freedesktop.Avahi.CollisionError` from `AddService` when another client of the same avahi-daemon holds the name | `DaemonEvent::NameChange` for the instance name (service_daemon.rs:4577-4600) |
 | Host rename | `Server.StateChanged` to `COLLISION` or `REGISTERING` resets every committed group and reports `Reset`; `RUNNING` re-reads `GetHostNameFqdn`, adds and commits the held records again (their SRV target is the new name), and reports `HostRenamed` when the name changed, whose `republish` then sends the new TXT `broker` with `UpdateServiceTxt` (defs.h:125-133) | `NameChange` with an A or AAAA `rr_type`, emitted per interface (service_daemon.rs:4586-4602, 5360-5376) |
@@ -1222,7 +1239,7 @@ The `simple-span-controller` example, a port of python-sdk's, finds its panel wi
 | Layer | What | Where |
 |---|---|---|
 | Unit | Every module; every controller rule with a virtual `Instant`, `FilterLedger` invariants, `filter::matches`/`overlap` against MQTT 3.1.1 section 4.7, `implicitLinkUp`, event `Overflow` | in-crate `#[cfg(test)]` |
-| Spec vectors | Topics, empty string, effective state, payloads per datatype, `$description`, `check_value`; derived from the spec, with python-sdk results as expect values except the python-sdk#110 overrides. Planned: the `/set` verdict and description dedup/ready-edge suites | [vectors/](../vectors/), [tests/vectors.rs](../crates/ebus-homie/tests/vectors.rs), generated by [tools/gen_vectors.py](../tools/gen_vectors.py) |
+| Spec vectors | Topics, empty string, effective state, payloads per datatype, `$description`, `check_value`; derived from the spec, with python-sdk results as expect values and `CONVENTION_SOURCES` citing the convention line a case turns on. Planned: the `/set` verdict and description dedup/ready-edge suites | [vectors/](../vectors/), [tests/vectors.rs](../crates/ebus-homie/tests/vectors.rs), generated by [tools/gen_vectors.py](../tools/gen_vectors.py) |
 | python-sdk vectors | python-sdk's choices where the spec is open: float format (`f64`), `json.dumps`, `sanitize_id`, duration encoding, `/set` parsing, `$description` wire bytes and round trip. `float32-format.json` holds rust-sdk's own `f32` choice: the shortest digits that read back as the same `f32` (computed with numpy), in python-sdk's `f64` layout | [vectors/python-sdk/](../vectors/python-sdk/) |
 | Panel-sim captures | Masked panel trees from ebus-panel-sim: every `$description` parses and every non-string text value passes `parse_set_payload` for its datatype and format. Each capture is also replayed through the controller from a simulated broker, in wildcard mode and in tree mode from each root, each with the retain bit and with `retain: None`: the retained tree, broker restart with an empty retained store, `ready` before values, repeated `$description` (identical and changed), values before the description, removal and return, and values deleted while disconnected (cleared with the retain bit, kept without it); restart, values before the description and deletion also run in unpaced wildcard mode. A synthetic 50-device by 30-property tree runs the same baseline and node-by-node pacing | [fixtures/panel-sim/](../fixtures/panel-sim/), [tests/captures.rs](../crates/ebus-homie/tests/captures.rs), [tests/controller_replay.rs](../crates/ebus-homie/tests/controller_replay.rs) |
 | Local capture corpus | `EBUS_CAPTURE_CORPUS=<dir>` also runs the capture test and the controller replay over every `*.tree.json` below it, with value faults reported, and checks that every fully accepted `$description` line in each `ebus-retained-topics.txt` dump round-trips through `to_json` byte for byte | [tests/captures.rs](../crates/ebus-homie/tests/captures.rs), [tests/controller_replay.rs](../crates/ebus-homie/tests/controller_replay.rs) |

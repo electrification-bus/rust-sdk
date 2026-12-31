@@ -505,7 +505,7 @@ impl Controller {
         self.recompute_floors();
     }
 
-    /// Stuck healing (homie.py:4317-4422).
+    /// Stuck healing (homie.py:4704-4809).
     fn check_stuck(&mut self, now: Instant) {
         let Some(timeout) = self.cfg.stuck_timeout_ms else {
             return;

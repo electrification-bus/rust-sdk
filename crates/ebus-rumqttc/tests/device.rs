@@ -15,6 +15,7 @@ use ebus_rumqttc::ebus_homie_tokio::device::{
 use ebus_rumqttc::ebus_homie_tokio::ebus_homie::controller::{Config, Event, PropertyAddr};
 use ebus_rumqttc::ebus_homie_tokio::ebus_homie::state::DeviceState;
 use ebus_rumqttc::rumqttc::MqttOptions;
+use ebus_rumqttc::{Delivery, Teardown};
 use serde_json::Value;
 use support::{
     Broker, Ctl, Proxy, PyController, Seeder, Session, controller, observe, retained, until_message,
@@ -182,6 +183,7 @@ fn description(snap: &BTreeMap<String, Vec<u8>>, d: &str) -> Value {
 /// A spawned bundled device.
 struct Dev {
     handle: DeviceHandle,
+    delivery: Delivery,
     task: JoinHandle<Result<(), ebus_rumqttc::Error>>,
     h: Handles,
 }
@@ -189,12 +191,18 @@ struct Dev {
 impl Dev {
     /// Shuts down in `mode` and waits for the task.
     async fn shutdown(self, mode: Shutdown) {
+        self.shutdown_reporting(mode).await;
+    }
+
+    /// [`Dev::shutdown`], returning the connection's teardown verdict.
+    async fn shutdown_reporting(self, mode: Shutdown) -> Teardown {
         self.handle.shutdown(mode).await;
         let res = timeout(Duration::from_secs(10), self.task)
             .await
             .expect("task ends after shutdown")
             .expect("task did not panic");
         assert!(res.is_ok(), "{res:?}");
+        self.delivery.teardown()
     }
 }
 
@@ -214,6 +222,7 @@ fn start_with(port: u16, cfg: TreeConfig) -> Dev {
     .expect("device");
     Dev {
         handle: run.handle,
+        delivery: run.delivery,
         task: tokio::spawn(run.task.run()),
         h,
     }
@@ -433,7 +442,11 @@ async fn announce_publishes_disconnected() {
     let mut obs = observe(broker.port, "state-observer", &["ebus/5/+/$state"]).await;
     let dev = start(broker.port);
     until_message(&mut obs, 15, ROOT_STATE, b"ready").await;
-    dev.shutdown(Shutdown::Announce).await;
+    assert_eq!(
+        dev.shutdown_reporting(Shutdown::Announce).await,
+        Teardown::Landed,
+        "every publish the teardown handed over was acknowledged"
+    );
     let before = until_message(&mut obs, 5, ROOT_STATE, b"disconnected").await;
     assert_eq!(
         before,
@@ -958,4 +971,67 @@ async fn target_keeps_the_set_bytes_through_python_sdk() {
         .expect("task ends after shutdown")
         .expect("task did not panic");
     assert!(res.is_ok(), "{res:?}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn drained_resolves_once_the_published_tree_reaches_the_broker() {
+    let Some(broker) = Broker::start(
+        "drained_resolves_once_the_published_tree_reaches_the_broker",
+        "",
+    ) else {
+        return;
+    };
+    let temp = format!("ebus/5/{ROOT}/ctl/temp");
+    let mut obs = observe(broker.port, "drain-observer", &[temp.as_str()]).await;
+    let dev = start_ready(broker.port, broker.port).await;
+    until_message(&mut obs, 15, &temp, b"21.5").await;
+
+    // A batch of retained values. `drained` is a barrier over what the
+    // connection has already been handed, so wait until the driver has
+    // handed the batch over before asking: the last value reaching an
+    // observer is what says it has.
+    for (i, p) in dev.h.meter.iter().enumerate() {
+        p.set(900 + i as i64).expect("meter");
+    }
+    dev.h.temp.set(33.5).expect("temp");
+    until_message(&mut obs, 15, &temp, b"33.5").await;
+
+    // Now it reports on a backlog it really holds: true means every publish
+    // was written and its PUBCOMP seen, so the whole batch is on the broker
+    // and a retained snapshot finds it with nothing still in flight.
+    assert!(
+        dev.delivery.drained(Duration::from_secs(10)).await,
+        "the batch landed within the barrier"
+    );
+    let snap = retained(broker.port, "ebus/5/#").await;
+    assert_eq!(snap[&format!("ebus/5/{ROOT}/ctl/temp")], b"33.5");
+    for i in 0..METER {
+        assert_eq!(
+            snap[&format!("ebus/5/{CHILD}/meter/p{i}")],
+            (900 + i).to_string().into_bytes(),
+            "p{i}"
+        );
+    }
+    dev.shutdown(Shutdown::Announce).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_teardown_cut_off_from_the_broker_reports_that_it_did_not_land() {
+    let Some(broker) = Broker::start(
+        "a_teardown_cut_off_from_the_broker_reports_that_it_did_not_land",
+        "",
+    ) else {
+        return;
+    };
+    let proxy = Proxy::start(broker.port).await;
+    let dev = start_ready(broker.port, proxy.port).await;
+    // The link is gone and no reconnect completes, so `$state=disconnected`
+    // cannot reach the broker; the will the broker already published stands
+    // in for it.
+    proxy.mute(true);
+    proxy.cut();
+    assert_eq!(
+        dev.shutdown_reporting(Shutdown::Announce).await,
+        Teardown::NotLanded
+    );
 }

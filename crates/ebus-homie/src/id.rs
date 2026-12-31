@@ -26,6 +26,14 @@ fn is_py_space(c: char) -> bool {
 /// `[a-z0-9-]`, collapses `-` runs and strips leading and trailing `-`. The
 /// result may be empty; callers decide how to handle that. Sanitize each
 /// segment of a composite id separately.
+///
+/// The mapping is many-to-one: distinct inputs can produce one id (`Meter_1`,
+/// `meter.1` and `meter--1` all give `meter-1`, and several strings of
+/// separators alone give `""`). Where ids must be unique, two that collide
+/// make the second [`TreeBuilder`](crate::device::TreeBuilder) or
+/// [`Reconfigure`](crate::device::Reconfigure) call return
+/// [`BuildError::DuplicateId`](crate::device::BuildError::DuplicateId), so the
+/// commit is refused rather than the tree silently wrong.
 #[cfg(feature = "alloc")]
 pub fn sanitize_id(s: &str) -> String {
     let mut out = String::with_capacity(s.len());

@@ -389,6 +389,58 @@ fn python_sdk_sanitize_id() {
     });
 }
 
+/// Every member of python-sdk's `Unit`, matched against `ebus_homie::unit`
+/// by its member name. A member rust-sdk has no constant for, or one whose
+/// symbol differs, fails here rather than reaching a bus.
+#[test]
+fn python_sdk_units() {
+    use ebus_homie::unit;
+    let by_name: &[(&str, &str)] = &[
+        ("DEGREE_CELSIUS", unit::DEGREE_CELSIUS),
+        ("DEGREE_FAHRENHEIT", unit::DEGREE_FAHRENHEIT),
+        ("DEGREE", unit::DEGREE),
+        ("LITER", unit::LITER),
+        ("GALLON", unit::GALLON),
+        ("VOLTS", unit::VOLTS),
+        ("WATT", unit::WATT),
+        ("KILOWATT", unit::KILOWATT),
+        ("KILOWATT_HOUR", unit::KILOWATT_HOUR),
+        ("AMPERE", unit::AMPERE),
+        ("HERTZ", unit::HERTZ),
+        ("REVOLUTIONS_PER_MINUTE", unit::REVOLUTIONS_PER_MINUTE),
+        ("PERCENT", unit::PERCENT),
+        ("METER", unit::METER),
+        ("CUBIC_METER", unit::CUBIC_METER),
+        ("FEET", unit::FEET),
+        ("METERS_PER_SECOND", unit::METERS_PER_SECOND),
+        ("KNOTS", unit::KNOTS),
+        ("PASCAL", unit::PASCAL),
+        ("POUNDS_PER_SQUARE_INCH", unit::POUNDS_PER_SQUARE_INCH),
+        ("PARTS_PER_MILLION", unit::PARTS_PER_MILLION),
+        ("SECONDS", unit::SECONDS),
+        ("MINUTES", unit::MINUTES),
+        ("HOURS", unit::HOURS),
+        ("LUX", unit::LUX),
+        ("KELVIN", unit::KELVIN),
+        ("MIRED", unit::MIRED),
+        ("COUNT_OR_AMOUNT", unit::COUNT_OR_AMOUNT),
+        ("WATT_HOUR", unit::WATT_HOUR),
+        ("VOLT_AMPERE", unit::VOLT_AMPERE),
+        ("VOLT_AMPERE_HOUR", unit::VOLT_AMPERE_HOUR),
+        ("VOLT_AMPERE_REACTIVE", unit::VOLT_AMPERE_REACTIVE),
+        ("VOLT_AMPERE_REACTIVE_HOUR", unit::VOLT_AMPERE_REACTIVE_HOUR),
+    ];
+    run("python-sdk/units", |input, expect| {
+        let name = str_field(input, "name")?;
+        let ours = by_name
+            .iter()
+            .find(|(n, _)| *n == name)
+            .map(|(_, s)| *s)
+            .ok_or_else(|| format!("ebus_homie::unit has no constant for Unit.{name}"))?;
+        expect_eq(ours.to_string(), str_field(expect, "symbol")?.to_string())
+    });
+}
+
 #[test]
 fn python_sdk_set_payload() {
     run("python-sdk/set-payload", |input, expect| {

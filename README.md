@@ -216,7 +216,7 @@ Each `v*` tag on this repository publishes all six crates to crates.io at that v
 
 ## Spec compliance
 
-The [Homie 5 convention](https://homieiot.github.io/) and the [eBus specification](https://github.com/electrification-bus/specification) decide wire behavior. Where the spec leaves a choice open, rust-sdk follows [python-sdk](https://github.com/electrification-bus/python-sdk); where python-sdk deviates from the spec, rust-sdk follows the spec ([python-sdk#110](https://github.com/electrification-bus/python-sdk/issues/110)). Shared test vectors generated from python-sdk and python-service-discovery are in [vectors/](vectors/).
+The [Homie 5 convention](https://homieiot.github.io/) and the [eBus specification](https://github.com/electrification-bus/specification) decide wire behavior. Where the spec leaves a choice open, rust-sdk follows [python-sdk](https://github.com/electrification-bus/python-sdk); where python-sdk deviates from the spec, rust-sdk follows the spec. Shared test vectors generated from python-sdk and python-service-discovery are in [vectors/](vectors/).
 
 ## Rust version
 

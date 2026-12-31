@@ -10,7 +10,7 @@ PYTHONPATH=python-sdk/src:ebus-mqtt-client/src:python-service-discovery/src pyth
 
 Output is deterministic (fixed seeds, fixed corpus order).
 
-The spec suites express the Homie 5 convention and the eBus specification. Where python-sdk (`python-sdk/src/ebus_sdk/homie.py`) has a matching function, its result is the expect value, except where python-sdk deviates from the convention ([python-sdk#110](https://github.com/electrification-bus/python-sdk/issues/110)): those cases are listed in `CONVENTION_OVERRIDES` in the generator, each with the convention's expect and a `source` citing the convention line and python-sdk#110.
+The spec suites express the Homie 5 convention and the eBus specification. Where python-sdk (`python-sdk/src/ebus_sdk/homie.py`) has a matching function, its result is the expect value, and `CONVENTION_SOURCES` in the generator cites the convention line a case turns on. An entry there may also carry an expect of its own, for a case where python-sdk deviates from the convention; the generator fails if python-sdk comes to agree with such an expect, so an obsolete one cannot survive an upstream fix.
 
 The python-service-discovery suites (`python-service-discovery/`) record [python-service-discovery](https://github.com/electrification-bus/python-service-discovery)'s implementation of the eBus DNS-SD contract (framework.md, "Detail: mDNS Discovery"), where the spec leaves a choice open. The harness is `crates/ebus-discovery/tests/vectors.rs`.
 
@@ -63,14 +63,14 @@ Three input shapes, selected by `direction`:
 
 - input: `{"has_root": bool, "root_state": string | null, "own_state": string}` (`root_state` is `null` exactly when `has_root` is false).
 - expect: `{"state": string}`.
-- Maps to `state::effective_state(if has_root { Some(root) } else { None }, own)`. All 25 root/own combinations plus 5 no-root cases. Derived from the convention's table (convention.md:262-267): a root in `lost` makes the device `lost`; otherwise the device's own state stands. python-sdk's `HOMIE_EFFECTIVE_STATE_TABLE` also propagates a root's `init`, `disconnected` and `sleeping` (python-sdk#110 item 1).
+- Maps to `state::effective_state(if has_root { Some(root) } else { None }, own)`. All 25 root/own combinations plus 5 no-root cases. Derived from the convention's table (convention.md:262-267): a root in `lost` makes the device `lost`; otherwise the device's own state stands. python-sdk's `HOMIE_EFFECTIVE_STATE_TABLE` maps only `lost` to `lost`, so the two agree.
 
 ### `payloads/<datatype>.json` (integer, float, boolean, string, enum, color, datetime, duration, json)
 
 - input: `{"datatype": string, "payload": string | "payload_hex": hex, "format"?: string}`. `format` absent means `None`.
 - expect, accepted: `{"valid": true, "value": V}` where `V` is what `parse_set_payload(text, datatype, format, None)` returns: for `json`, the decoded JSON value (compare as `serde_json::Value`); for `string`, the decoded text (`0x00` gives `""`); for every other datatype, the normalized payload text (`SetValue::Text`). Numbers are text, not JSON numbers.
 - expect, rejected: `{"valid": false, "problem": string}`, compared with `Problem::as_str()`.
-- Convention rules python-sdk does not apply (python-sdk#110): an `integer` that step rounding takes outside the 64-bit range is `integerOutOf64Bit`; a `datetime` with hour `24` other than the end of a day (`T24`, `T24:00`, `T24:00:00`, zero fraction), ordinal day `366` in a common year, or week `53` in a year with 52 ISO weeks is `datetimeRange` (ISO 8601-1, which convention.md:132 defers to); a `json` number that overflows to an infinity or a lone surrogate escape is `jsonInvalid`.
+- Convention rules whose verdict turns on a specific line, cited in each case's `source`: an `integer` that step rounding takes outside the 64-bit range is `integerOutOf64Bit`; a `datetime` with hour `24` other than the end of a day (`T24`, `T24:00`, `T24:00:00`, zero fraction), ordinal day `366` in a common year, or week `53` in a year with 52 ISO weeks is `datetimeRange` (ISO 8601-1, which convention.md:132 defers to); a `json` number that overflows to an infinity or a lone surrogate escape is `jsonInvalid`.
 
 ### `description.json`
 
@@ -83,7 +83,7 @@ Three input shapes, selected by `direction`:
 - input: `{"datatype": string, "payload": string | "payload_hex": hex, "format"?: string}`: a received property value or `$target` as wire bytes. A `""` value arrives as `payload_hex` `00`; no case is zero-length. `format` absent means `None`.
 - expect: `{"valid": true}` or `{"valid": false, "problem": string}`, compared with `Problem::as_str()`.
 - Maps to `datatype::check_value(text, &property)`, where `text` is `payload::classify(bytes)`'s `Received::Text` and `property` is `PropertyDescription::new(datatype)` with `format`.
-- Rules applied: the payload suites' rules with no step rounding, since rounding is the device's job (convention.md:399): a value off the step is valid and one beyond min or max is `belowMin` or `aboveMax` even where rounding would bring it in range. `0x00` is valid only for `string`. Expect values are python-sdk `_parse_set_payload` on the decoded text with the step removed from `format`, except the `datetime` and `json` cases of `CONVENTION_OVERRIDES` (python-sdk#110). Where python-sdk's `_parse_set_payload` with the step gives a different verdict, the case's `source` records it.
+- Rules applied: the payload suites' rules with no step rounding, since rounding is the device's job (convention.md:399): a value off the step is valid and one beyond min or max is `belowMin` or `aboveMax` even where rounding would bring it in range. `0x00` is valid only for `string`. Expect values are python-sdk `_parse_set_payload` on the decoded text with the step removed from `format`, with the `datetime` and `json` cases of `CHECK_VALUE_SOURCES` citing the convention line they turn on. Where python-sdk's `_parse_set_payload` with the step gives a different verdict, the case's `source` records it.
 
 ## python-sdk suites (`python-sdk/`)
 

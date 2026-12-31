@@ -1,6 +1,7 @@
 //! The device role, alone or with a controller, on a bundled connection.
 
 use std::fmt;
+use std::sync::Arc;
 use std::time::Duration;
 
 use ebus_homie_tokio::device::{
@@ -13,10 +14,12 @@ use ebus_homie_tokio::{ControllerHandle, EventReceiver};
 use rumqttc::{AsyncClient, MqttOptions};
 
 use crate::Error;
-use crate::conn::{self, Conn, DeviceConf, REQUEST_CAPACITY, Redirect, Reresolve};
+use crate::conn::{
+    self, Conn, Delivery, DeviceConf, REQUEST_CAPACITY, Redirect, Reresolve, Shared,
+};
 
 /// mosquitto's default receive quota: it discards QoS 2 messages past 20
-/// in flight from an MQTT 3.1.1 client (client.py:549-552).
+/// in flight from an MQTT 3.1.1 client (client.py:570-573).
 const MAX_INFLIGHT: u16 = 20;
 
 /// Room for a publish's fixed header, topic and packet id beyond its payload.
@@ -28,6 +31,9 @@ const PACKET_OVERHEAD: usize = 1024;
 pub struct RunningDevice {
     /// Presence, alerts, reconfiguration and shutdown.
     pub handle: DeviceHandle,
+    /// What the connection has put on the wire: a drain barrier, and the
+    /// teardown's verdict once [`DeviceTask::run`] has returned.
+    pub delivery: Delivery,
     /// The future the host spawns.
     pub task: DeviceTask,
 }
@@ -42,6 +48,9 @@ pub struct RunningPair {
     pub controller: ControllerHandle,
     /// The controller's events.
     pub events: EventReceiver,
+    /// What the connection has put on the wire, as
+    /// [`RunningDevice::delivery`] reports it for a device alone.
+    pub delivery: Delivery,
     /// The future the host spawns.
     pub task: PairTask,
 }
@@ -147,7 +156,7 @@ fn options(tree: &mut TreeBuilder, mut opts: DeviceOptions) -> DeviceOptions {
 }
 
 /// A device tree that connects with `mqtt`. The broker coordinates, the
-/// client id (by convention the root's id, homie.py:3379), credentials and
+/// client id (by convention the root's id, homie.py:3732), credentials and
 /// TLS are the caller's; the root's will, a clean session, the inflight cap
 /// and the outgoing packet limit are set here, along with
 /// [`TreeConfig::receipts`](ebus_homie_tokio::device::TreeConfig::receipts)
@@ -163,8 +172,10 @@ pub fn device(
     let a = attach_device(tree, opts)?;
     configure(&mut mqtt, &a.last_will, max);
     let (client, eventloop) = AsyncClient::new(mqtt, REQUEST_CAPACITY);
+    let shared = Arc::new(Shared::new(true));
     Ok(RunningDevice {
         handle: a.handle,
+        delivery: Delivery(Arc::clone(&shared)),
         task: DeviceTask {
             driver: a.driver,
             conn: Conn {
@@ -172,7 +183,7 @@ pub fn device(
                 commands: a.commands,
                 client,
                 eventloop,
-                receipts: true,
+                shared,
                 flush_timeout: Duration::from_millis(opts.flush_timeout_ms),
                 redirect: None,
             },
@@ -198,10 +209,12 @@ pub fn pair(
     let a = attach_pair(tree, config, opts)?;
     configure(&mut mqtt, &a.last_will, max);
     let (client, eventloop) = AsyncClient::new(mqtt, REQUEST_CAPACITY);
+    let shared = Arc::new(Shared::new(true));
     Ok(RunningPair {
         device: a.device,
         controller: a.controller,
         events: a.events,
+        delivery: Delivery(Arc::clone(&shared)),
         task: PairTask {
             driver: a.driver,
             conn: Conn {
@@ -209,7 +222,7 @@ pub fn pair(
                 commands: a.commands,
                 client,
                 eventloop,
-                receipts: true,
+                shared,
                 flush_timeout: Duration::from_millis(opts.flush_timeout_ms),
                 redirect: None,
             },
@@ -358,5 +371,52 @@ mod tests {
             .await;
         let ended = tokio::time::timeout(Duration::from_secs(10), task).await;
         assert!(matches!(ended, Ok(Ok(Ok(())))), "{ended:?}");
+        assert_eq!(
+            run.delivery.teardown(),
+            crate::Teardown::NotLanded,
+            "nothing the teardown needed reached a broker it never connected to"
+        );
+    }
+
+    #[tokio::test]
+    async fn an_aborted_task_reports_no_teardown_verdict() {
+        let port = std::net::TcpListener::bind("127.0.0.1:0")
+            .and_then(|l| l.local_addr())
+            .expect("free port")
+            .port();
+        let mqtt = MqttOptions::new("r", "127.0.0.1", port);
+        let run = device(mqtt, tree(), DeviceOptions::default()).expect("device");
+        let task = tokio::spawn(run.task.run());
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        run.handle.abort();
+        let ended = tokio::time::timeout(Duration::from_secs(10), task).await;
+        assert!(matches!(ended, Ok(Ok(Ok(())))), "{ended:?}");
+        assert_eq!(
+            run.delivery.teardown(),
+            crate::Teardown::NotApplicable,
+            "an abort asks for no publishes, so there is nothing to confirm"
+        );
+    }
+
+    #[tokio::test]
+    async fn the_drain_barrier_is_false_while_the_link_is_down() {
+        let port = std::net::TcpListener::bind("127.0.0.1:0")
+            .and_then(|l| l.local_addr())
+            .expect("free port")
+            .port();
+        let mqtt = MqttOptions::new("r", "127.0.0.1", port);
+        let run = device(mqtt, tree(), DeviceOptions::default()).expect("device");
+        let task = tokio::spawn(run.task.run());
+        assert!(
+            !run.delivery.drained(Duration::from_secs(1)).await,
+            "nothing is confirmed while the link is down"
+        );
+        run.handle.abort();
+        let _ = tokio::time::timeout(Duration::from_secs(10), task).await;
+    }
+
+    #[test]
+    fn the_flush_timeout_default_matches_python_sdk() {
+        assert_eq!(DeviceOptions::default().flush_timeout_ms, 5000);
     }
 }

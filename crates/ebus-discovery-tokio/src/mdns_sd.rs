@@ -101,17 +101,75 @@ fn is_loopback_interface(name: &str, ip: IpAddr) -> bool {
     ip.is_loopback() || name == "lo" || name == "lo0"
 }
 
+/// [`MdnsSdOptions::interfaces`] split into the addresses and the names it
+/// asks for, as python's `select_interfaces` reads the same list: a name
+/// selects every address of that adapter, an address selects only itself.
+#[derive(Clone, Debug)]
+struct Selection {
+    addrs: Vec<IpAddr>,
+    names: Vec<String>,
+}
+
+impl Selection {
+    fn new(entries: &[String]) -> Self {
+        let mut addrs = Vec::new();
+        let mut names = Vec::new();
+        for e in entries {
+            match e.parse::<IpAddr>() {
+                Ok(a) => addrs.push(a),
+                Err(_) => names.push(e.clone()),
+            }
+        }
+        Self { addrs, names }
+    }
+
+    fn matches(&self, name: &str, ip: IpAddr) -> bool {
+        self.addrs.contains(&ip) || self.names.iter().any(|n| n == name)
+    }
+
+    /// [`Error::NoSuchInterface`] naming every entry this host has no
+    /// interface for. Without it mdns-sd keeps an empty interface set, on
+    /// which `register_service` announces nothing and reports nothing, so a
+    /// host advertises nowhere and a browse hears no one.
+    fn check_present(&self) -> Result<(), Error> {
+        let present = if_addrs::get_if_addrs().map_err(|e| Error::Backend(e.to_string()))?;
+        let missing: Vec<String> = self
+            .addrs
+            .iter()
+            .filter(|a| !present.iter().any(|i| i.ip() == **a))
+            .map(IpAddr::to_string)
+            .chain(
+                self.names
+                    .iter()
+                    .filter(|n| !present.iter().any(|i| i.name == ***n))
+                    .cloned(),
+            )
+            .collect();
+        if missing.is_empty() {
+            return Ok(());
+        }
+        let missing = missing.join(",");
+        log::warn!("reason=noSelectedInterface,interfaces={missing}");
+        Err(Error::NoSuchInterface(missing))
+    }
+}
+
 impl MdnsSd {
     pub(crate) fn new(opts: &MdnsSdOptions) -> Result<Self, Error> {
         let rt = tokio::runtime::Handle::try_current().map_err(|_| Error::NoRuntime)?;
+        // Before the daemon binds anything, so a selection this host cannot
+        // serve costs no socket.
+        let selection = (!opts.interfaces.is_empty())
+            .then(|| Selection::new(&opts.interfaces))
+            .map(|s| s.check_present().map(|()| s))
+            .transpose()?;
         let daemon = ServiceDaemon::new_with_port(opts.port).map_err(backend_err)?;
         let loopback = IfPredicate::new(|i| is_loopback_interface(&i.name, i.ip()));
-        if !opts.interfaces.is_empty() {
+        if let Some(wanted) = selection {
             daemon.disable_interface(IfKind::All).map_err(backend_err)?;
-            let names = opts.interfaces.clone();
             daemon
                 .enable_interface(IfKind::Predicate(IfPredicate::new(move |i| {
-                    names.contains(&i.name)
+                    wanted.matches(&i.name, i.ip())
                 })))
                 .map_err(backend_err)?;
         } else if opts.loopback {
@@ -777,6 +835,50 @@ mod tests {
         m.insert("h-2.local.".to_string(), "h-3.local.".to_string());
         assert_eq!(current_name(&m, "H.local."), "h-3.local.");
         assert_eq!(current_name(&m, "g.local."), "g.local.");
+    }
+
+    #[test]
+    fn a_selection_takes_names_and_addresses() {
+        let s = Selection::new(&[
+            "eth0".to_owned(),
+            "127.0.0.1".to_owned(),
+            "fe80::1".to_owned(),
+        ]);
+        assert_eq!(s.names, ["eth0"]);
+        assert_eq!(s.addrs.len(), 2);
+        // A name selects every address of that adapter.
+        assert!(s.matches("eth0", "192.0.2.7".parse().unwrap()));
+        // An address selects only itself, whatever adapter holds it.
+        assert!(s.matches("lo0", "127.0.0.1".parse().unwrap()));
+        assert!(s.matches("anything", "fe80::1".parse().unwrap()));
+        assert!(!s.matches("eth1", "192.0.2.8".parse().unwrap()));
+    }
+
+    #[test]
+    fn an_absent_interface_is_refused_rather_than_selecting_nothing() {
+        // Loopback is present on every host the tests run on, so the one
+        // missing entry is what the error must name.
+        let s = Selection::new(&["no-such-if0".to_owned(), "127.0.0.1".to_owned()]);
+        let e = s.check_present().expect_err("no such interface");
+        assert!(
+            matches!(&e, Error::NoSuchInterface(m) if m == "no-such-if0"),
+            "{e:?}"
+        );
+        assert!(
+            Selection::new(&["127.0.0.1".to_owned()])
+                .check_present()
+                .is_ok()
+        );
+    }
+
+    #[tokio::test]
+    async fn mdns_sd_refuses_an_interface_list_it_cannot_serve() {
+        let opts = MdnsSdOptions {
+            interfaces: vec!["no-such-if0".to_owned()],
+            ..MdnsSdOptions::default()
+        };
+        let e = crate::Mdns::mdns_sd(opts).expect_err("no such interface");
+        assert!(matches!(e, Error::NoSuchInterface(_)), "{e:?}");
     }
 
     #[test]

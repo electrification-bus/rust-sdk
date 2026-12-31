@@ -37,7 +37,7 @@ CI runs these with `RUSTFLAGS=-D warnings` on Rust 1.85, 1.91.1 and the latest s
 
 - The core crates (`ebus-homie`, `ebus-mqtt`, `ebus-discovery`) perform no I/O, depend on no async runtime, and build without `std`: allocation behind the `alloc` feature, anything else from `std` behind `std`. Time is a caller-supplied `Instant`.
 - `unsafe` is forbidden workspace-wide. The minimum Rust version is 1.85: use no API newer than that, and no API that recent stable deprecates.
-- Unchanged state emits nothing: no event, no MQTT command, no snapshot republish. Deliberate re-subscribes that make the broker replay retained messages are the exception.
+- Unchanged state emits nothing: no event, no MQTT command, no snapshot republish. Two exceptions are deliberate: re-subscribes that make the broker replay retained messages, and the whole-tree refresh on every link-up, which framework requirement 15 MUSTs and which republishes every retained value whether or not it changed, since a publisher that gates on change finds every payload equal in exactly the empty-retained-store case and leaves its values missing.
 - The Homie 5 convention and the [eBus specification](https://github.com/electrification-bus/specification) decide wire behavior: where code and spec disagree, fix the code. Where the spec leaves a choice open, follow python-sdk. On a spec sync, update `.ebus-spec.json`.
 - rustfmt defaults (edition 2024). Public items are documented; comments explain a non-obvious why, not what the code does.
 - Every behavior fix comes with a test that fails without it.

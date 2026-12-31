@@ -2,7 +2,7 @@
   "$schema": "https://ebus.energy/schemas/conformance-vectors.json",
   "suite": "payloads/integer",
   "version": "0.1",
-  "generator": "rust-sdk tools/gen_vectors.py from python-sdk 0.26.0",
+  "generator": "rust-sdk tools/gen_vectors.py from python-sdk 0.29.0",
   "cases": [
     {
       "id": "integer-zero",
@@ -552,7 +552,7 @@
     },
     {
       "id": "integer-int64-max-step-overflow",
-      "source": "homie-5:convention.md#integer (convention.md:87-88): 64-bit signed; python-sdk#110 item 2: python-sdk range-checks before step rounding, not after",
+      "source": "homie-5:convention.md#integer (convention.md:87-88): 64-bit signed",
       "input": {
         "datatype": "integer",
         "payload": "9223372036854775807",
