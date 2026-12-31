@@ -10,6 +10,7 @@ All notable changes to `rust-sdk` are recorded here. Format follows [Keep a Chan
 - `DeviceOptions::flush_timeout_ms` defaults to 5000, matching python-sdk's `flush_timeout`. It was 2000, which on a loaded broker could cut a large tree's removal short before the clean DISCONNECT.
 
 - `SetRequest::reject` logs `reason=propertySetRefused`, as python-sdk logs a `SetRefused` from a `/set` callback. It logged `propertySetRejected`, the same reason the core emits for a payload the datatype or `$format` turned away before any handler saw it, so a log could not separate a device refusing a well-formed command from a controller sending one the property forbids.
+- A `$state` payload that is not UTF-8 is reported to the host as `Handled::Consumed` when the device is tracked, and logged as `invalidUtf8` rather than `invalidState`, matching what the same device's malformed property value and alert already did. It was `Handled::Ignored`, which `ebus-mqtt` defines as "not for the role", so a host that routes or counts unclaimed messages saw a tracked device's malformed `$state` as not the controller's. A `$state` for an untracked device is still not claimed.
 ### Added
 
 - `MdnsSdOptions::interfaces` accepts interface addresses as well as names, as python-service-discovery's `interfaces=` does: an entry that parses as an IP address selects the interface holding that address and no other address of it.

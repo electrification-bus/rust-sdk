@@ -420,6 +420,31 @@ fn an_unparseable_state_creates_nothing() {
 }
 
 #[test]
+fn a_non_utf8_state_is_claimed_for_a_tracked_device_alone() {
+    let mut h = H::wildcard();
+    // Nothing here says the device is this role's, so its garbage is not
+    // claimed.
+    assert_eq!(
+        h.send(&t("d1", "$state"), b"\xff", Some(true)),
+        Handled::Ignored
+    );
+    assert!(h.c.device("d1").is_none());
+    // A tracked device's malformed payload is the controller's message,
+    // dropped, as its malformed value and alert are.
+    h.add("d2", &ints(1));
+    assert_eq!(
+        h.send(&t("d2", "$state"), b"\xff", Some(true)),
+        Handled::Consumed
+    );
+    assert_eq!(
+        h.c.device("d2").and_then(|v| v.state),
+        Some(DeviceState::Ready),
+        "the state it had is kept"
+    );
+    assert!(h.events().is_empty());
+}
+
+#[test]
 fn untracked_and_foreign_messages_are_ignored() {
     let mut h = H::wildcard();
     assert_eq!(h.r(&t("x", "n/p"), "1"), Handled::Ignored);
