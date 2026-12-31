@@ -1,0 +1,338 @@
+{
+  "$schema": "https://ebus.energy/schemas/conformance-vectors.json",
+  "suite": "python-sdk/units",
+  "version": "0.1",
+  "generator": "rust-sdk tools/gen_vectors.py from python-sdk 0.29.0",
+  "cases": [
+    {
+      "id": "unit-degree-celsius",
+      "source": "python-sdk:homie.py Unit.DEGREE_CELSIUS",
+      "input": {
+        "name": "DEGREE_CELSIUS"
+      },
+      "expect": {
+        "symbol": "°C"
+      }
+    },
+    {
+      "id": "unit-degree-fahrenheit",
+      "source": "python-sdk:homie.py Unit.DEGREE_FAHRENHEIT",
+      "input": {
+        "name": "DEGREE_FAHRENHEIT"
+      },
+      "expect": {
+        "symbol": "°F"
+      }
+    },
+    {
+      "id": "unit-degree",
+      "source": "python-sdk:homie.py Unit.DEGREE",
+      "input": {
+        "name": "DEGREE"
+      },
+      "expect": {
+        "symbol": "°"
+      }
+    },
+    {
+      "id": "unit-liter",
+      "source": "python-sdk:homie.py Unit.LITER",
+      "input": {
+        "name": "LITER"
+      },
+      "expect": {
+        "symbol": "L"
+      }
+    },
+    {
+      "id": "unit-gallon",
+      "source": "python-sdk:homie.py Unit.GALLON",
+      "input": {
+        "name": "GALLON"
+      },
+      "expect": {
+        "symbol": "gal"
+      }
+    },
+    {
+      "id": "unit-volts",
+      "source": "python-sdk:homie.py Unit.VOLTS",
+      "input": {
+        "name": "VOLTS"
+      },
+      "expect": {
+        "symbol": "V"
+      }
+    },
+    {
+      "id": "unit-watt",
+      "source": "python-sdk:homie.py Unit.WATT",
+      "input": {
+        "name": "WATT"
+      },
+      "expect": {
+        "symbol": "W"
+      }
+    },
+    {
+      "id": "unit-kilowatt",
+      "source": "python-sdk:homie.py Unit.KILOWATT",
+      "input": {
+        "name": "KILOWATT"
+      },
+      "expect": {
+        "symbol": "kW"
+      }
+    },
+    {
+      "id": "unit-kilowatt-hour",
+      "source": "python-sdk:homie.py Unit.KILOWATT_HOUR",
+      "input": {
+        "name": "KILOWATT_HOUR"
+      },
+      "expect": {
+        "symbol": "kWh"
+      }
+    },
+    {
+      "id": "unit-ampere",
+      "source": "python-sdk:homie.py Unit.AMPERE",
+      "input": {
+        "name": "AMPERE"
+      },
+      "expect": {
+        "symbol": "A"
+      }
+    },
+    {
+      "id": "unit-hertz",
+      "source": "python-sdk:homie.py Unit.HERTZ",
+      "input": {
+        "name": "HERTZ"
+      },
+      "expect": {
+        "symbol": "Hz"
+      }
+    },
+    {
+      "id": "unit-revolutions-per-minute",
+      "source": "python-sdk:homie.py Unit.REVOLUTIONS_PER_MINUTE",
+      "input": {
+        "name": "REVOLUTIONS_PER_MINUTE"
+      },
+      "expect": {
+        "symbol": "rpm"
+      }
+    },
+    {
+      "id": "unit-percent",
+      "source": "python-sdk:homie.py Unit.PERCENT",
+      "input": {
+        "name": "PERCENT"
+      },
+      "expect": {
+        "symbol": "%"
+      }
+    },
+    {
+      "id": "unit-meter",
+      "source": "python-sdk:homie.py Unit.METER",
+      "input": {
+        "name": "METER"
+      },
+      "expect": {
+        "symbol": "m"
+      }
+    },
+    {
+      "id": "unit-cubic-meter",
+      "source": "python-sdk:homie.py Unit.CUBIC_METER",
+      "input": {
+        "name": "CUBIC_METER"
+      },
+      "expect": {
+        "symbol": "m³"
+      }
+    },
+    {
+      "id": "unit-feet",
+      "source": "python-sdk:homie.py Unit.FEET",
+      "input": {
+        "name": "FEET"
+      },
+      "expect": {
+        "symbol": "ft"
+      }
+    },
+    {
+      "id": "unit-meters-per-second",
+      "source": "python-sdk:homie.py Unit.METERS_PER_SECOND",
+      "input": {
+        "name": "METERS_PER_SECOND"
+      },
+      "expect": {
+        "symbol": "m/s"
+      }
+    },
+    {
+      "id": "unit-knots",
+      "source": "python-sdk:homie.py Unit.KNOTS",
+      "input": {
+        "name": "KNOTS"
+      },
+      "expect": {
+        "symbol": "kn"
+      }
+    },
+    {
+      "id": "unit-pascal",
+      "source": "python-sdk:homie.py Unit.PASCAL",
+      "input": {
+        "name": "PASCAL"
+      },
+      "expect": {
+        "symbol": "Pa"
+      }
+    },
+    {
+      "id": "unit-pounds-per-square-inch",
+      "source": "python-sdk:homie.py Unit.POUNDS_PER_SQUARE_INCH",
+      "input": {
+        "name": "POUNDS_PER_SQUARE_INCH"
+      },
+      "expect": {
+        "symbol": "psi"
+      }
+    },
+    {
+      "id": "unit-parts-per-million",
+      "source": "python-sdk:homie.py Unit.PARTS_PER_MILLION",
+      "input": {
+        "name": "PARTS_PER_MILLION"
+      },
+      "expect": {
+        "symbol": "ppm"
+      }
+    },
+    {
+      "id": "unit-seconds",
+      "source": "python-sdk:homie.py Unit.SECONDS",
+      "input": {
+        "name": "SECONDS"
+      },
+      "expect": {
+        "symbol": "s"
+      }
+    },
+    {
+      "id": "unit-minutes",
+      "source": "python-sdk:homie.py Unit.MINUTES",
+      "input": {
+        "name": "MINUTES"
+      },
+      "expect": {
+        "symbol": "min"
+      }
+    },
+    {
+      "id": "unit-hours",
+      "source": "python-sdk:homie.py Unit.HOURS",
+      "input": {
+        "name": "HOURS"
+      },
+      "expect": {
+        "symbol": "h"
+      }
+    },
+    {
+      "id": "unit-lux",
+      "source": "python-sdk:homie.py Unit.LUX",
+      "input": {
+        "name": "LUX"
+      },
+      "expect": {
+        "symbol": "lx"
+      }
+    },
+    {
+      "id": "unit-kelvin",
+      "source": "python-sdk:homie.py Unit.KELVIN",
+      "input": {
+        "name": "KELVIN"
+      },
+      "expect": {
+        "symbol": "K"
+      }
+    },
+    {
+      "id": "unit-mired",
+      "source": "python-sdk:homie.py Unit.MIRED",
+      "input": {
+        "name": "MIRED"
+      },
+      "expect": {
+        "symbol": "MK⁻¹"
+      }
+    },
+    {
+      "id": "unit-count-or-amount",
+      "source": "python-sdk:homie.py Unit.COUNT_OR_AMOUNT",
+      "input": {
+        "name": "COUNT_OR_AMOUNT"
+      },
+      "expect": {
+        "symbol": "#"
+      }
+    },
+    {
+      "id": "unit-watt-hour",
+      "source": "python-sdk:homie.py Unit.WATT_HOUR",
+      "input": {
+        "name": "WATT_HOUR"
+      },
+      "expect": {
+        "symbol": "Wh"
+      }
+    },
+    {
+      "id": "unit-volt-ampere",
+      "source": "python-sdk:homie.py Unit.VOLT_AMPERE",
+      "input": {
+        "name": "VOLT_AMPERE"
+      },
+      "expect": {
+        "symbol": "VA"
+      }
+    },
+    {
+      "id": "unit-volt-ampere-hour",
+      "source": "python-sdk:homie.py Unit.VOLT_AMPERE_HOUR",
+      "input": {
+        "name": "VOLT_AMPERE_HOUR"
+      },
+      "expect": {
+        "symbol": "VAh"
+      }
+    },
+    {
+      "id": "unit-volt-ampere-reactive",
+      "source": "python-sdk:homie.py Unit.VOLT_AMPERE_REACTIVE",
+      "input": {
+        "name": "VOLT_AMPERE_REACTIVE"
+      },
+      "expect": {
+        "symbol": "var"
+      }
+    },
+    {
+      "id": "unit-volt-ampere-reactive-hour",
+      "source": "python-sdk:homie.py Unit.VOLT_AMPERE_REACTIVE_HOUR",
+      "input": {
+        "name": "VOLT_AMPERE_REACTIVE_HOUR"
+      },
+      "expect": {
+        "symbol": "varh"
+      }
+    }
+  ]
+}

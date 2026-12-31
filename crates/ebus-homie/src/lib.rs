@@ -82,6 +82,7 @@ pub mod payload;
 pub mod pyfmt;
 pub mod state;
 pub mod topic;
+pub mod unit;
 
 #[cfg(feature = "alloc")]
 pub use addr::{Id, PropertyAddr};
