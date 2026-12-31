@@ -9,6 +9,7 @@ All notable changes to `rust-sdk` are recorded here. Format follows [Keep a Chan
 - `Mdns::mdns_sd` refuses an `MdnsSdOptions::interfaces` entry that matches no present interface, with the new `Error::NoSuchInterface` and `reason=noSelectedInterface`, before the daemon binds a socket. Such a selection left mdns-sd with an empty interface set, on which it announced nothing and reported nothing, so the host advertised on no interface at all and `Advertiser::state` stayed `Registering` with no error and no log line naming the selection.
 - `DeviceOptions::flush_timeout_ms` defaults to 5000, matching python-sdk's `flush_timeout`. It was 2000, which on a loaded broker could cut a large tree's removal short before the clean DISCONNECT.
 
+- `SetRequest::reject` logs `reason=propertySetRefused`, as python-sdk logs a `SetRefused` from a `/set` callback. It logged `propertySetRejected`, the same reason the core emits for a payload the datatype or `$format` turned away before any handler saw it, so a log could not separate a device refusing a well-formed command from a controller sending one the property forbids.
 ### Added
 
 - `MdnsSdOptions::interfaces` accepts interface addresses as well as names, as python-service-discovery's `interfaces=` does: an entry that parses as an IP address selects the interface holding that address and no other address of it.

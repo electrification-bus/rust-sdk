@@ -456,10 +456,13 @@ impl<T: HomieValue + Send + Sync> SetRequest<T> {
     }
 
     /// Refuses the command: nothing is published, and the refusal is logged
-    /// with `reason=propertySetRejected`.
+    /// with `reason=propertySetRefused`, as python-sdk logs a `SetRefused`
+    /// (homie.py). It is a different reason from the core's
+    /// `propertySetRejected`, which is a payload the datatype or `$format`
+    /// turned away before any handler saw it.
     pub fn reject(self, why: &str) {
         log::info!(
-            "reason=propertySetRejected,topic={},why={why}",
+            "reason=propertySetRefused,topic={},why={why}",
             self.prop.s.topic
         );
     }

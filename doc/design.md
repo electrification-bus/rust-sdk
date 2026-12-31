@@ -646,7 +646,7 @@ impl<T: HomieValue + Send + Sync> SetRequest<T> {
     pub fn raw(&self) -> &[u8];     // bytes as received
     pub fn accept(self);            // target mode: $target := raw; otherwise set(value)
     pub fn accept_as(self, v: T);   // reflect the value the device reached; target mode: $target := raw, then set(v)
-    pub fn reject(self, why: &str); // reason=propertySetRejected, nothing published
+    pub fn reject(self, why: &str); // reason=propertySetRefused, nothing published
 }
 #[derive(Clone)]
 pub struct Event<T>;
@@ -815,7 +815,7 @@ One `{d}/5/{dev}/+/+/set` filter for every device, settable properties or not, a
 | settable's queue full | dropped, `reason=setDropped` |
 | otherwise | `DeviceEvent::Set`, delivered to the property's `next_set` |
 
-A `/set` refused with `propertySetNotSettable` or `propertySetRejected` is logged, as python-sdk logs it (homie.py:1587-1591), and counted in a counter read through `Tree::rejected_sets` and `DeviceHandle::rejected_sets`; it produces no event and wakes nothing.
+An application's own refusal, `SetRequest::reject`, is logged at INFO as `reason=propertySetRefused` with `topic` and `why`, python-sdk's reason for a `SetRefused` from the callback (homie.py). It is a different event from a payload the core turned away, and the two reasons separate them in a log the way python-sdk's do: a device said no, against a controller that sent something the `$format` forbids. A `/set` refused with `propertySetNotSettable` or `propertySetRejected` is logged, as python-sdk logs it (homie.py:1744-1749), and counted in a counter read through `Tree::rejected_sets` and `DeviceHandle::rejected_sets`; it produces no event and wakes nothing.
 
 `parse_set_payload` applies step rounding from min, then max, then the current value, and checks min/max after rounding (convention.md:399-413); `current` comes from the slot. Every accepted `/set` is delivered, including one equal to the current value, and in any device state.
 

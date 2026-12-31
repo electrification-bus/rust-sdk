@@ -14,6 +14,7 @@ Every Rust block below is compiled as a doctest of `ebus-rumqttc` (`cargo test -
 | `homie.Property.set_value(v)` | `Property::set(v)`; an unchanged value publishes nothing |
 | Observable `Property`, `add_on_change_callback` | `Property::subscribe()`, a `tokio::sync::watch::Receiver` |
 | `set_set_callback(fn)`, `entity_setter` | `Settable::next_set().await`, then `accept()`, `accept_as(v)` or `reject(why)` |
+| `raise SetRefused(why)` from a `/set` callback | `req.reject(why)`, logged as `reason=propertySetRefused` as python-sdk logs it |
 | `bind_property_to_homie` (on-change for retained, on-set for events) | Nothing to bind: `property::<T>` is retained and change-gated, `event::<T>` publishes every `emit` |
 | Observable model plus Homie twin (the proxy pattern) | The handle is the model: hand clones of `Property<T>` to your acquisition code |
 | `with device.state_transition():` | `DeviceHandle::reconfigure(\|h\| ..)`, one commit |
