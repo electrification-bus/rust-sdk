@@ -173,6 +173,50 @@ jobs:
       - run: cargo test -p ebus-discovery-tokio --locked --features avahi,mdns-sd
       - run: cargo test -p ebus-rumqttc --locked --test discovery
 
+  # The python-sdk interop: a python-sdk controller reading and setting a Rust
+  # device tree, and a Rust controller against a python-sdk device. The `test`
+  # job runs these too, but skips them for want of a python-sdk to import, so
+  # they live here with the checkouts and `EBUS_REQUIRE_E2E`, which turns a
+  # missing resource into a failure rather than a skip. The checkouts are
+  # pinned: a python-sdk release changes this job when the pin moves, not when
+  # it is published.
+  python-interop:
+    name: python-sdk interop
+    runs-on: ubuntu-latest
+    env:
+      EBUS_PYTHON: ${{ github.workspace }}/py/bin/python
+      PYTHONPATH: ${{ github.workspace }}/python-sdk/src:${{ github.workspace }}/ebus-mqtt-client/src
+      EBUS_REQUIRE_E2E: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: electrification-bus/python-sdk
+          ref: v0.33.0
+          path: python-sdk
+      - uses: actions/checkout@v4
+        with:
+          repository: electrification-bus/ebus-mqtt-client
+          ref: v0.10.2
+          path: ebus-mqtt-client
+      - uses: dtolnay/rust-toolchain@stable
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y mosquitto
+          prof="$(sudo grep -rl '^profile mosquitto\|^/usr/sbin/mosquitto' /etc/apparmor.d/ | head -1)"
+          echo "apparmor profile: ${prof:-none found}"
+          if [ -n "$prof" ]; then sudo apparmor_parser -R "$prof"; fi
+      # paho-mqtt is ebus-mqtt-client's only dependency; both SDKs are imported
+      # from their checkouts rather than installed, so the pins above are what
+      # the tests run against. jsonschema is left out: the SDK skips `$format`
+      # validation without it and no case here needs it.
+      - name: python-sdk importable
+        run: |
+          python3 -m venv "$GITHUB_WORKSPACE/py"
+          "$GITHUB_WORKSPACE/py/bin/pip" install 'paho-mqtt>=1.6.0,<3'
+          "$EBUS_PYTHON" -c 'import ebus_sdk, ebus_mqtt_client; print(ebus_sdk.__version__, ebus_mqtt_client.__version__)'
+      - run: cargo test -p ebus-rumqttc --locked --test device --test mosquitto
+
   docs:
     name: docs
     runs-on: ubuntu-latest
