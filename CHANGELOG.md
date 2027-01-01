@@ -4,6 +4,10 @@ All notable changes to `rust-sdk` are recorded here. Format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Changed
+
+- `DeviceDescription::content_hash` records that the canonical form it hashes is key-sorted while a published `$description` is not, so a consumer reparses the document rather than hashing the bytes it received. It also cites python-sdk's `description_content_hash`, public since 0.32.0, in place of the private the recipe was read from.
+
 ## [0.2.0] - 2026-12-31
 
 ### Added

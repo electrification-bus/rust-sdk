@@ -436,7 +436,13 @@ impl DeviceDescription {
     }
 
     /// SHA-256 of the document without `version`, serialized as Python
-    /// `json.dumps(content, sort_keys=True)` (Python `_description_content_hash`).
+    /// `json.dumps(content, sort_keys=True)` (python-sdk
+    /// `description_content_hash`, public since 0.32.0, which makes the recipe
+    /// a commitment between the SDKs rather than a Python internal).
+    ///
+    /// The canonical form is sorted and a published `$description` is not, so
+    /// hashing received bytes does not reproduce this: a consumer reparses
+    /// and hashes the document.
     pub fn content_hash(&self) -> [u8; 32] {
         let text = value_to_json(&self.content_value(), true);
         Sha256::digest(text.as_bytes()).into()
