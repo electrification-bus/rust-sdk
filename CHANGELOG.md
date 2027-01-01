@@ -4,6 +4,8 @@ All notable changes to `rust-sdk` are recorded here. Format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.2.1] - 2027-01-01
+
 ### Added
 
 - `DeviceHandle::settled` resolves once the driver has handed the connection everything set before the call. A value set through a handle is marked dirty and picked up on the driver's next pass, so it reaches the connection after `set` returns; a host driving its own connection needs this before its own flush, and `Delivery::drained` now takes it first.
@@ -67,7 +69,8 @@ All notable changes to `rust-sdk` are recorded here. Format follows [Keep a Chan
 - `ebus_homie::serde_json` and `ebus_homie_tokio::bytes` re-export the crates those types come from; `Debug` for `MdnsBrowse`, `MdnsGroup` and `Reconfigure`; docs.rs builds every crate with all features and marks feature-gated items.
 - Each crate has a README, crates.io keywords and categories, and ships its LICENSE; a `v*` tag publishes the six crates to crates.io and creates the GitHub release through `.github/workflows/release.yml`.
 
-[Unreleased]: https://github.com/electrification-bus/rust-sdk/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/electrification-bus/rust-sdk/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/electrification-bus/rust-sdk/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/electrification-bus/rust-sdk/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/electrification-bus/rust-sdk/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/electrification-bus/rust-sdk/releases/tag/v0.1.0
