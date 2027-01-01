@@ -140,13 +140,19 @@ impl Shared {
 /// [`AttachedDevice`](ebus_homie_tokio::device::AttachedDevice)'s `inbox` and
 /// `commands`, which carry the same [`Receipt`]s.
 #[derive(Clone)]
-pub struct Delivery(pub(crate) Arc<Shared>);
+pub struct Delivery {
+    pub(crate) shared: Arc<Shared>,
+    /// The device's handle, so [`drained`](Self::drained) can wait for the
+    /// driver to hand over what the caller has just set. `None` for a role
+    /// with no device.
+    pub(crate) handle: Option<ebus_homie_tokio::device::DeviceHandle>,
+}
 
 impl fmt::Debug for Delivery {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Delivery")
-            .field("wire", &*self.0.wire.borrow())
-            .field("teardown", &*self.0.teardown.borrow())
+            .field("wire", &*self.shared.wire.borrow())
+            .field("teardown", &*self.shared.teardown.borrow())
             .finish_non_exhaustive()
     }
 }
@@ -162,29 +168,39 @@ impl Delivery {
     /// acknowledge, so the barrier reaches the socket rather than the
     /// broker.
     ///
-    /// It covers what the connection has ALREADY been handed, which is what
-    /// python-sdk's `wait_until_drained` covers too. A value set through a
-    /// handle reaches the connection on the driver's next pass, so calling
-    /// this in the same breath as `set` can find an empty backlog and return
-    /// true before the value is on the wire. Where that matters, wait for
-    /// something that says the driver has handed the batch over, such as the
-    /// last value arriving at a subscriber, and then take the barrier.
+    /// It waits for the driver first, through
+    /// [`DeviceHandle::settled`](ebus_homie_tokio::device::DeviceHandle::settled),
+    /// so a value set through a handle is handed to the connection before the
+    /// barrier reads the backlog. Without that the barrier would find an
+    /// empty backlog and return true with the value still in the driver's
+    /// hands. `timeout` bounds the whole wait.
     pub async fn drained(&self, timeout: Duration) -> bool {
-        self.0.wait_drained(timeout).await == Teardown::Landed
+        let start = tokio::time::Instant::now();
+        if let Some(h) = &self.handle {
+            if tokio::time::timeout_at(start + timeout, h.settled())
+                .await
+                .is_err()
+            {
+                log::warn!("reason=drainIncomplete,problem=driverBusy");
+                return false;
+            }
+        }
+        let left = timeout.saturating_sub(start.elapsed());
+        self.shared.wait_drained(left).await == Teardown::Landed
     }
 
     /// Whether the teardown's publishes reached the broker. Read it once
     /// [`DeviceTask::run`](crate::DeviceTask::run) has returned; before that
     /// it is [`Teardown::NotApplicable`].
     pub fn teardown(&self) -> Teardown {
-        *self.0.teardown.borrow()
+        *self.shared.teardown.borrow()
     }
 
     /// Resolves once the teardown has a verdict other than
     /// [`Teardown::NotApplicable`], for a caller that watches the shutdown
     /// from another task.
     pub async fn teardown_settled(&self) -> Teardown {
-        let mut rx = self.0.teardown.subscribe();
+        let mut rx = self.shared.teardown.subscribe();
         match rx.wait_for(|t| *t != Teardown::NotApplicable).await {
             Ok(t) => *t,
             Err(_) => Teardown::NotApplicable,

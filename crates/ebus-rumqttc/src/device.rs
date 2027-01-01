@@ -174,8 +174,11 @@ pub fn device(
     let (client, eventloop) = AsyncClient::new(mqtt, REQUEST_CAPACITY);
     let shared = Arc::new(Shared::new(true));
     Ok(RunningDevice {
-        handle: a.handle,
-        delivery: Delivery(Arc::clone(&shared)),
+        handle: a.handle.clone(),
+        delivery: Delivery {
+            shared: Arc::clone(&shared),
+            handle: Some(a.handle.clone()),
+        },
         task: DeviceTask {
             driver: a.driver,
             conn: Conn {
@@ -211,10 +214,13 @@ pub fn pair(
     let (client, eventloop) = AsyncClient::new(mqtt, REQUEST_CAPACITY);
     let shared = Arc::new(Shared::new(true));
     Ok(RunningPair {
-        device: a.device,
+        device: a.device.clone(),
         controller: a.controller,
         events: a.events,
-        delivery: Delivery(Arc::clone(&shared)),
+        delivery: Delivery {
+            shared: Arc::clone(&shared),
+            handle: Some(a.device.clone()),
+        },
         task: PairTask {
             driver: a.driver,
             conn: Conn {

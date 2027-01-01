@@ -430,6 +430,7 @@ fn driver<R: driver::Roles>(
         ctl,
         up: false,
         stopping: None,
+        settling: Vec::new(),
         states_dirty: false,
     }
 }

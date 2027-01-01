@@ -33,6 +33,9 @@ pub(crate) enum DevRequest {
         mode: Shutdown,
         reply: oneshot::Sender<()>,
     },
+    /// Answered once the driver has nothing left to hand over; see
+    /// [`DeviceHandle::settled`].
+    Settle(oneshot::Sender<()>),
 }
 
 /// State every handle shares with the driver.
@@ -1097,6 +1100,29 @@ impl DeviceHandle {
     /// next refresh publishes it.
     pub async fn declare_lost(&self) {
         let _ = self.call(|tree, _| tree.declare_lost()).await;
+    }
+
+    /// Resolves once the driver has handed the connection everything set
+    /// before the call, so a caller that has just written a batch of values
+    /// knows they are on their way rather than still in the driver's hands.
+    ///
+    /// A value set through a handle is marked dirty and picked up on the
+    /// driver's next pass, so it reaches the connection after `set` returns.
+    /// This waits for a pass that leaves nothing to feed and nothing to send;
+    /// while the link is down there is nothing to hand over, so it resolves
+    /// with the values held in the tree for the next refresh.
+    ///
+    /// It says nothing about the broker. For that, take it and then a
+    /// delivery barrier over the connection, which
+    /// [`Delivery::drained`](https://docs.rs/ebus-rumqttc) does for the
+    /// bundled one. Resolves immediately if the driver has stopped.
+    pub async fn settled(&self) {
+        let (tx, rx) = oneshot::channel();
+        if self.dev.requests.send(DevRequest::Settle(tx)).is_err() {
+            return;
+        }
+        self.dev.wake.notify_one();
+        let _ = rx.await;
     }
 
     /// Stops the tree in `mode` and returns once the driver has handed out
