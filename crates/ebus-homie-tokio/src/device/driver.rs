@@ -80,6 +80,9 @@ pub(crate) struct Driver<R: Roles> {
     pub(crate) up: bool,
     /// A device shutdown in progress, and who waits for it.
     pub(crate) stopping: Option<(Shutdown, Vec<oneshot::Sender<()>>)>,
+    /// Replies owed to [`DeviceHandle::settled`], sent once a pass leaves
+    /// nothing to feed and nothing to send.
+    pub(crate) settling: Vec<oneshot::Sender<()>>,
     /// A device's state may have changed since the watches were updated.
     pub(crate) states_dirty: bool,
 }
@@ -158,6 +161,11 @@ impl<R: Roles> Driver<R> {
             }
             pass.more = self.feed();
             let empty = self.send();
+            if !pass.backlog && !pass.more && empty {
+                for r in self.settling.drain(..) {
+                    let _ = r.send(());
+                }
+            }
             let flushed = self.out.result();
             if let (Some(ctl), Some(core)) = (self.ctl.as_mut(), self.roles.controller()) {
                 ctl.publish(core, &self.shared);
@@ -330,6 +338,7 @@ impl<R: Roles> Driver<R> {
                 f(self.roles.tree(), &mut self.reg);
                 self.states_dirty = true;
             }
+            DevRequest::Settle(reply) => self.settling.push(reply),
             DevRequest::Shutdown { mode, reply } => {
                 if let Some((_, replies)) = &mut self.stopping {
                     replies.push(reply);

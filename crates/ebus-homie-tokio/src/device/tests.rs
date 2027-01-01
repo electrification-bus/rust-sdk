@@ -247,6 +247,39 @@ async fn a_property_added_with_a_value_publishes_it_before_the_prior_state() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn settled_resolves_only_once_the_driver_handed_the_values_over() {
+    let built = build(TreeConfig::default());
+    let p = built.p.clone();
+    let mut fake = Fake::start(built.b, DeviceOptions::default());
+    fake.up().await;
+
+    // Set without yielding: the value is dirty and the driver has not run,
+    // so nothing is on the wire yet.
+    p.set(7.5).expect("p");
+    assert_eq!(fake.cmds(), Vec::<String>::new(), "not handed over yet");
+
+    // `settled` is what turns "I set it" into "the connection has it".
+    fake.handle.settled().await;
+    assert_eq!(fake.cmds(), ["ebus/5/r/n/p=7.5"]);
+
+    // Nothing pending: it resolves without another pass being needed.
+    fake.handle.settled().await;
+    assert_eq!(fake.cmds(), Vec::<String>::new());
+}
+
+#[tokio::test(start_paused = true)]
+async fn settled_resolves_while_the_link_is_down() {
+    let built = build(TreeConfig::default());
+    let p = built.p.clone();
+    let mut fake = Fake::start(built.b, DeviceOptions::default());
+    // Never connected: a value is held in the tree for the next refresh, so
+    // there is nothing to hand over and nothing to wait for.
+    p.set(1.0).expect("p");
+    fake.handle.settled().await;
+    assert_eq!(fake.cmds(), Vec::<String>::new());
+}
+
+#[tokio::test(start_paused = true)]
 async fn a_json_properties_schema_reaches_the_handler_unchecked() {
     const SCHEMA: &str = r#"{"type":"object","required":["mode"]}"#;
     let mut b = TreeBuilder::new(TreeConfig::default(), "r", DeviceSpec::default()).expect("b");
