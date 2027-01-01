@@ -2,11 +2,11 @@
   "$schema": "https://ebus.energy/schemas/conformance-vectors.json",
   "suite": "python-sdk/description-wire",
   "version": "0.1",
-  "generator": "rust-sdk tools/gen_vectors.py from python-sdk 0.29.0",
+  "generator": "rust-sdk tools/gen_vectors.py from python-sdk 0.32.0",
   "cases": [
     {
       "id": "description-wire-bare-no-type-dev",
-      "source": "python-sdk:homie.py json.dumps(Device.description()), Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(Device.description()), description_content_hash",
       "input": {
         "id": "dev",
         "name": "dev",
@@ -26,7 +26,7 @@
     },
     {
       "id": "description-wire-bare-typed-dev",
-      "source": "python-sdk:homie.py json.dumps(Device.description()), Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(Device.description()), description_content_hash",
       "input": {
         "id": "dev",
         "name": "dev",
@@ -46,7 +46,7 @@
     },
     {
       "id": "description-wire-named-dev",
-      "source": "python-sdk:homie.py json.dumps(Device.description()), Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(Device.description()), description_content_hash",
       "input": {
         "id": "dev",
         "name": "Living Room",
@@ -66,7 +66,7 @@
     },
     {
       "id": "description-wire-empty-name-defaults-to-id-dev",
-      "source": "python-sdk:homie.py json.dumps(Device.description()), Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(Device.description()), description_content_hash",
       "input": {
         "id": "dev",
         "name": "dev",
@@ -86,7 +86,7 @@
     },
     {
       "id": "description-wire-empty-type-kept-dev",
-      "source": "python-sdk:homie.py json.dumps(Device.description()), Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(Device.description()), description_content_hash",
       "input": {
         "id": "dev",
         "name": "dev",
@@ -106,7 +106,7 @@
     },
     {
       "id": "description-wire-unicode-name-dev",
-      "source": "python-sdk:homie.py json.dumps(Device.description()), Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(Device.description()), description_content_hash",
       "input": {
         "id": "dev",
         "name": "Café ☕ 😀 中文",
@@ -126,7 +126,7 @@
     },
     {
       "id": "description-wire-node-untyped-dev",
-      "source": "python-sdk:homie.py json.dumps(Device.description()), Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(Device.description()), description_content_hash",
       "input": {
         "id": "dev",
         "name": "dev",
@@ -153,7 +153,7 @@
     },
     {
       "id": "description-wire-node-typed-named-dev",
-      "source": "python-sdk:homie.py json.dumps(Device.description()), Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(Device.description()), description_content_hash",
       "input": {
         "id": "dev",
         "name": "dev",
@@ -180,7 +180,7 @@
     },
     {
       "id": "description-wire-node-empty-type-kept-dev",
-      "source": "python-sdk:homie.py json.dumps(Device.description()), Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(Device.description()), description_content_hash",
       "input": {
         "id": "dev",
         "name": "dev",
@@ -207,7 +207,7 @@
     },
     {
       "id": "description-wire-node-empty-name-defaults-dev",
-      "source": "python-sdk:homie.py json.dumps(Device.description()), Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(Device.description()), description_content_hash",
       "input": {
         "id": "dev",
         "name": "dev",
@@ -234,7 +234,7 @@
     },
     {
       "id": "description-wire-prop-minimal-dev",
-      "source": "python-sdk:homie.py json.dumps(Device.description()), Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(Device.description()), description_content_hash",
       "input": {
         "id": "dev",
         "name": "dev",
@@ -271,7 +271,7 @@
     },
     {
       "id": "description-wire-prop-named-dev",
-      "source": "python-sdk:homie.py json.dumps(Device.description()), Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(Device.description()), description_content_hash",
       "input": {
         "id": "dev",
         "name": "dev",
@@ -308,7 +308,7 @@
     },
     {
       "id": "description-wire-prop-empty-name-defaults-dev",
-      "source": "python-sdk:homie.py json.dumps(Device.description()), Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(Device.description()), description_content_hash",
       "input": {
         "id": "dev",
         "name": "dev",
@@ -345,7 +345,7 @@
     },
     {
       "id": "description-wire-prop-format-string-dev",
-      "source": "python-sdk:homie.py json.dumps(Device.description()), Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(Device.description()), description_content_hash",
       "input": {
         "id": "dev",
         "name": "dev",
@@ -382,7 +382,7 @@
     },
     {
       "id": "description-wire-prop-format-empty-omitted-dev",
-      "source": "python-sdk:homie.py json.dumps(Device.description()), Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(Device.description()), description_content_hash",
       "input": {
         "id": "dev",
         "name": "dev",
@@ -419,7 +419,7 @@
     },
     {
       "id": "description-wire-prop-format-json-schema-dict-dev",
-      "source": "python-sdk:homie.py json.dumps(Device.description()), Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(Device.description()), description_content_hash",
       "input": {
         "id": "dev",
         "name": "dev",
@@ -456,7 +456,7 @@
     },
     {
       "id": "description-wire-prop-format-json-schema-string-dev",
-      "source": "python-sdk:homie.py json.dumps(Device.description()), Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(Device.description()), description_content_hash",
       "input": {
         "id": "dev",
         "name": "dev",
@@ -493,7 +493,7 @@
     },
     {
       "id": "description-wire-prop-settable-dev",
-      "source": "python-sdk:homie.py json.dumps(Device.description()), Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(Device.description()), description_content_hash",
       "input": {
         "id": "dev",
         "name": "dev",
@@ -530,7 +530,7 @@
     },
     {
       "id": "description-wire-prop-not-retained-dev",
-      "source": "python-sdk:homie.py json.dumps(Device.description()), Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(Device.description()), description_content_hash",
       "input": {
         "id": "dev",
         "name": "dev",
@@ -567,7 +567,7 @@
     },
     {
       "id": "description-wire-prop-settable-not-retained-dev",
-      "source": "python-sdk:homie.py json.dumps(Device.description()), Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(Device.description()), description_content_hash",
       "input": {
         "id": "dev",
         "name": "dev",
@@ -604,7 +604,7 @@
     },
     {
       "id": "description-wire-prop-unit-dev",
-      "source": "python-sdk:homie.py json.dumps(Device.description()), Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(Device.description()), description_content_hash",
       "input": {
         "id": "dev",
         "name": "dev",
@@ -641,7 +641,7 @@
     },
     {
       "id": "description-wire-prop-unit-degree-c-dev",
-      "source": "python-sdk:homie.py json.dumps(Device.description()), Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(Device.description()), description_content_hash",
       "input": {
         "id": "dev",
         "name": "dev",
@@ -678,7 +678,7 @@
     },
     {
       "id": "description-wire-prop-unit-mired-dev",
-      "source": "python-sdk:homie.py json.dumps(Device.description()), Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(Device.description()), description_content_hash",
       "input": {
         "id": "dev",
         "name": "dev",
@@ -715,7 +715,7 @@
     },
     {
       "id": "description-wire-prop-unit-empty-omitted-dev",
-      "source": "python-sdk:homie.py json.dumps(Device.description()), Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(Device.description()), description_content_hash",
       "input": {
         "id": "dev",
         "name": "dev",
@@ -752,7 +752,7 @@
     },
     {
       "id": "description-wire-prop-every-option-dev",
-      "source": "python-sdk:homie.py json.dumps(Device.description()), Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(Device.description()), description_content_hash",
       "input": {
         "id": "dev",
         "name": "dev",
@@ -789,7 +789,7 @@
     },
     {
       "id": "description-wire-every-datatype-dev",
-      "source": "python-sdk:homie.py json.dumps(Device.description()), Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(Device.description()), description_content_hash",
       "input": {
         "id": "dev",
         "name": "dev",
@@ -898,7 +898,7 @@
     },
     {
       "id": "description-wire-property-order-dev",
-      "source": "python-sdk:homie.py json.dumps(Device.description()), Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(Device.description()), description_content_hash",
       "input": {
         "id": "dev",
         "name": "dev",
@@ -953,7 +953,7 @@
     },
     {
       "id": "description-wire-multiple-nodes-order-dev",
-      "source": "python-sdk:homie.py json.dumps(Device.description()), Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(Device.description()), description_content_hash",
       "input": {
         "id": "dev",
         "name": "dev",
@@ -1022,7 +1022,7 @@
     },
     {
       "id": "description-wire-extensions-dev",
-      "source": "python-sdk:homie.py json.dumps(Device.description()), Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(Device.description()), description_content_hash",
       "input": {
         "id": "dev",
         "name": "dev",
@@ -1045,7 +1045,7 @@
     },
     {
       "id": "description-wire-extras-scalar-dev",
-      "source": "python-sdk:homie.py json.dumps(Device.description()), Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(Device.description()), description_content_hash",
       "input": {
         "id": "dev",
         "name": "dev",
@@ -1070,7 +1070,7 @@
     },
     {
       "id": "description-wire-extras-nested-and-float-dev",
-      "source": "python-sdk:homie.py json.dumps(Device.description()), Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(Device.description()), description_content_hash",
       "input": {
         "id": "dev",
         "name": "dev",
@@ -1112,7 +1112,7 @@
     },
     {
       "id": "description-wire-extras-unicode-dev",
-      "source": "python-sdk:homie.py json.dumps(Device.description()), Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(Device.description()), description_content_hash",
       "input": {
         "id": "dev",
         "name": "dev",
@@ -1141,7 +1141,7 @@
     },
     {
       "id": "description-wire-child-one-bridge",
-      "source": "python-sdk:homie.py json.dumps(Device.description()), Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(Device.description()), description_content_hash",
       "input": {
         "id": "bridge",
         "name": "bridge",
@@ -1163,7 +1163,7 @@
     },
     {
       "id": "description-wire-child-one-relay",
-      "source": "python-sdk:homie.py json.dumps(Device.description()), Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(Device.description()), description_content_hash",
       "input": {
         "id": "relay",
         "name": "relay",
@@ -1200,7 +1200,7 @@
     },
     {
       "id": "description-wire-child-tree-zwave-bridge",
-      "source": "python-sdk:homie.py json.dumps(Device.description()), Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(Device.description()), description_content_hash",
       "input": {
         "id": "bridge",
         "name": "Zwave bridge",
@@ -1222,7 +1222,7 @@
     },
     {
       "id": "description-wire-child-tree-zwave-dualrelay",
-      "source": "python-sdk:homie.py json.dumps(Device.description()), Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(Device.description()), description_content_hash",
       "input": {
         "id": "dualrelay",
         "name": "Zwave relay",
@@ -1245,7 +1245,7 @@
     },
     {
       "id": "description-wire-child-tree-zwave-light1",
-      "source": "python-sdk:homie.py json.dumps(Device.description()), Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(Device.description()), description_content_hash",
       "input": {
         "id": "light1",
         "name": "First light",
@@ -1267,7 +1267,7 @@
     },
     {
       "id": "description-wire-child-tree-zwave-light2",
-      "source": "python-sdk:homie.py json.dumps(Device.description()), Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(Device.description()), description_content_hash",
       "input": {
         "id": "light2",
         "name": "Second light",
@@ -1287,7 +1287,7 @@
     },
     {
       "id": "description-wire-children-order-root",
-      "source": "python-sdk:homie.py json.dumps(Device.description()), Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(Device.description()), description_content_hash",
       "input": {
         "id": "root",
         "name": "root",
@@ -1311,7 +1311,7 @@
     },
     {
       "id": "description-wire-children-order-c-3",
-      "source": "python-sdk:homie.py json.dumps(Device.description()), Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(Device.description()), description_content_hash",
       "input": {
         "id": "c-3",
         "name": "c-3",
@@ -1331,7 +1331,7 @@
     },
     {
       "id": "description-wire-children-order-c-1",
-      "source": "python-sdk:homie.py json.dumps(Device.description()), Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(Device.description()), description_content_hash",
       "input": {
         "id": "c-1",
         "name": "c-1",
@@ -1351,7 +1351,7 @@
     },
     {
       "id": "description-wire-children-order-c-2",
-      "source": "python-sdk:homie.py json.dumps(Device.description()), Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(Device.description()), description_content_hash",
       "input": {
         "id": "c-2",
         "name": "c-2",
@@ -1371,7 +1371,7 @@
     },
     {
       "id": "description-wire-child-with-extras-panel",
-      "source": "python-sdk:homie.py json.dumps(Device.description()), Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(Device.description()), description_content_hash",
       "input": {
         "id": "panel",
         "name": "panel",
@@ -1398,7 +1398,7 @@
     },
     {
       "id": "description-wire-child-with-extras-circuit-1",
-      "source": "python-sdk:homie.py json.dumps(Device.description()), Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(Device.description()), description_content_hash",
       "input": {
         "id": "circuit-1",
         "name": "circuit-1",
@@ -1443,7 +1443,7 @@
     },
     {
       "id": "description-wire-deep-chain-a",
-      "source": "python-sdk:homie.py json.dumps(Device.description()), Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(Device.description()), description_content_hash",
       "input": {
         "id": "a",
         "name": "a",
@@ -1465,7 +1465,7 @@
     },
     {
       "id": "description-wire-deep-chain-b",
-      "source": "python-sdk:homie.py json.dumps(Device.description()), Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(Device.description()), description_content_hash",
       "input": {
         "id": "b",
         "name": "b",
@@ -1487,7 +1487,7 @@
     },
     {
       "id": "description-wire-deep-chain-c",
-      "source": "python-sdk:homie.py json.dumps(Device.description()), Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(Device.description()), description_content_hash",
       "input": {
         "id": "c",
         "name": "c",
@@ -1509,7 +1509,7 @@
     },
     {
       "id": "description-wire-deep-chain-d",
-      "source": "python-sdk:homie.py json.dumps(Device.description()), Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(Device.description()), description_content_hash",
       "input": {
         "id": "d",
         "name": "d",
@@ -1529,7 +1529,7 @@
     },
     {
       "id": "description-wire-full-super-car",
-      "source": "python-sdk:homie.py json.dumps(Device.description()), Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(Device.description()), description_content_hash",
       "input": {
         "id": "super-car",
         "name": "Supercar",

@@ -1100,7 +1100,7 @@ def gen_json_dumps() -> list:
         cases.append(
             {
                 "id": f"json-dumps-{label}",
-                "source": f"{PY} json.dumps(value, sort_keys=True) as used by Device._description_content_hash",
+                "source": f"{PY} json.dumps(value, sort_keys=True) as used by description_content_hash",
                 "input": {"json": json.dumps(v, ensure_ascii=False)},
                 "expect": {"text": json.dumps(v, sort_keys=True)},
             }
@@ -1297,11 +1297,11 @@ def gen_description_wire() -> list:
             check_nested_sorted(list((d["extras"] or {}).values()))
             description = dev.description()
             wire = json.dumps(description)
-            content_hash = Device._description_content_hash(description)
+            content_hash = ebus_sdk.description_content_hash(description)
             cases.append(
                 {
                     "id": f"description-wire-{label}-{dev.id()}",
-                    "source": f"{PY} json.dumps(Device.description()), Device._description_content_hash",
+                    "source": f"{PY} json.dumps(Device.description()), description_content_hash",
                     "input": structural_input(dev, d),
                     "expect": {"wire": wire, "version": description["version"], "content_hash_hex": content_hash},
                 }

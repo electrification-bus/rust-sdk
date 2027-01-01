@@ -2,11 +2,11 @@
   "$schema": "https://ebus.energy/schemas/conformance-vectors.json",
   "suite": "python-sdk/json-dumps",
   "version": "0.1",
-  "generator": "rust-sdk tools/gen_vectors.py from python-sdk 0.29.0",
+  "generator": "rust-sdk tools/gen_vectors.py from python-sdk 0.32.0",
   "cases": [
     {
       "id": "json-dumps-empty-object",
-      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by description_content_hash",
       "input": {
         "json": "{}"
       },
@@ -16,7 +16,7 @@
     },
     {
       "id": "json-dumps-empty-array",
-      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by description_content_hash",
       "input": {
         "json": "[]"
       },
@@ -26,7 +26,7 @@
     },
     {
       "id": "json-dumps-null-in-array",
-      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by description_content_hash",
       "input": {
         "json": "[null]"
       },
@@ -36,7 +36,7 @@
     },
     {
       "id": "json-dumps-bools",
-      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by description_content_hash",
       "input": {
         "json": "[true, false]"
       },
@@ -46,7 +46,7 @@
     },
     {
       "id": "json-dumps-ints",
-      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by description_content_hash",
       "input": {
         "json": "[0, 1, -1, 9223372036854775807, -9223372036854775808, 18446744073709551615]"
       },
@@ -56,7 +56,7 @@
     },
     {
       "id": "json-dumps-floats",
-      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by description_content_hash",
       "input": {
         "json": "[0.0, -0.0, 1.0, 0.1, 1e+16, 1e-05, 1.5e+300, 5e-324, 100.0, 1e+22]"
       },
@@ -66,7 +66,7 @@
     },
     {
       "id": "json-dumps-float-third",
-      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by description_content_hash",
       "input": {
         "json": "[0.3333333333333333]"
       },
@@ -76,7 +76,7 @@
     },
     {
       "id": "json-dumps-sorted-keys",
-      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by description_content_hash",
       "input": {
         "json": "{\"b\": 1, \"a\": 2, \"c\": {\"z\": 1, \"y\": 2}}"
       },
@@ -86,7 +86,7 @@
     },
     {
       "id": "json-dumps-key-code-point-order",
-      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by description_content_hash",
       "input": {
         "json": "{\"é\": 1, \"z\": 2, \"Z\": 3, \"😀\": 4, \"￿\": 5, \"\": 6}"
       },
@@ -96,7 +96,7 @@
     },
     {
       "id": "json-dumps-nested",
-      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by description_content_hash",
       "input": {
         "json": "{\"a\": [{\"b\": [[], {}]}, [1, [2, [3]]]]}"
       },
@@ -106,7 +106,7 @@
     },
     {
       "id": "json-dumps-ascii-string",
-      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by description_content_hash",
       "input": {
         "json": "[\"hello world\"]"
       },
@@ -116,7 +116,7 @@
     },
     {
       "id": "json-dumps-quote-backslash",
-      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by description_content_hash",
       "input": {
         "json": "[\"a\\\"b\\\\c\"]"
       },
@@ -126,7 +126,7 @@
     },
     {
       "id": "json-dumps-slash",
-      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by description_content_hash",
       "input": {
         "json": "[\"a/b</script>\"]"
       },
@@ -136,7 +136,7 @@
     },
     {
       "id": "json-dumps-controls",
-      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by description_content_hash",
       "input": {
         "json": "[\"\\u0000\\u0001\\u0007\\b\\t\\n\\u000b\\f\\r\\u001b\\u001f\"]"
       },
@@ -146,7 +146,7 @@
     },
     {
       "id": "json-dumps-del",
-      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by description_content_hash",
       "input": {
         "json": "[\"\"]"
       },
@@ -156,7 +156,7 @@
     },
     {
       "id": "json-dumps-latin1",
-      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by description_content_hash",
       "input": {
         "json": "[\"café °C ÿ\"]"
       },
@@ -166,7 +166,7 @@
     },
     {
       "id": "json-dumps-bmp",
-      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by description_content_hash",
       "input": {
         "json": "[\"€  ﻿￿\"]"
       },
@@ -176,7 +176,7 @@
     },
     {
       "id": "json-dumps-astral",
-      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by description_content_hash",
       "input": {
         "json": "[\"😀 𐀀 􏿿\"]"
       },
@@ -186,7 +186,7 @@
     },
     {
       "id": "json-dumps-cjk",
-      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by description_content_hash",
       "input": {
         "json": "[\"中文\"]"
       },
@@ -196,7 +196,7 @@
     },
     {
       "id": "json-dumps-unicode-keys",
-      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by description_content_hash",
       "input": {
         "json": "{\"°C\": \"µs\"}"
       },
@@ -206,7 +206,7 @@
     },
     {
       "id": "json-dumps-empty-string",
-      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by description_content_hash",
       "input": {
         "json": "[\"\"]"
       },
@@ -216,7 +216,7 @@
     },
     {
       "id": "json-dumps-deep",
-      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by description_content_hash",
       "input": {
         "json": "[[[[[[[[[\"x\"]]]]]]]]]"
       },
@@ -226,7 +226,7 @@
     },
     {
       "id": "json-dumps-mixed",
-      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by description_content_hash",
       "input": {
         "json": "{\"k\": [1, 1.5, \"s\", null, true, {\"n\": []}]}"
       },
@@ -236,7 +236,7 @@
     },
     {
       "id": "json-dumps-description-like",
-      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by description_content_hash",
       "input": {
         "json": "{\"homie\": \"5.0\", \"name\": \"Café\", \"nodes\": {\"n\": {\"properties\": {\"p\": {\"datatype\": \"float\", \"unit\": \"°C\"}}}}}"
       },
@@ -246,7 +246,7 @@
     },
     {
       "id": "json-dumps-float-big-int",
-      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by description_content_hash",
       "input": {
         "json": "[1000000000000000.0, 1e+16, 1.2345678901234567e+19]"
       },
@@ -256,7 +256,7 @@
     },
     {
       "id": "json-dumps-float-small",
-      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by Device._description_content_hash",
+      "source": "python-sdk:homie.py json.dumps(value, sort_keys=True) as used by description_content_hash",
       "input": {
         "json": "[0.0001, 9.9e-05, 0.0001234]"
       },
