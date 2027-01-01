@@ -541,7 +541,10 @@ fn python_env(test: &str) -> Option<(std::ffi::OsString, std::ffi::OsString)> {
         .stderr(Stdio::null())
         .status();
     if !probe.is_ok_and(|s| s.success()) {
-        eprintln!("skipped {test}: python-sdk not importable (set EBUS_PYTHON and PYTHONPATH)");
+        skip(
+            test,
+            "python-sdk not importable (set EBUS_PYTHON and PYTHONPATH)",
+        );
         return None;
     }
     Some((python, path))
