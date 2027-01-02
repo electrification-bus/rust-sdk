@@ -10,7 +10,7 @@ Rust SDK for [Electrification Bus](https://github.com/electrification-bus/specif
 
 **Status:** pre-alpha. The controller and device roles are implemented, and mDNS broker discovery and host advertisement run on the Avahi and mdns-sd backends.
 
-Coming from python-sdk? [doc/python-sdk.md](doc/python-sdk.md) maps its patterns to rust-sdk.
+Coming from python-sdk? [doc/python-sdk.md](doc/python-sdk.md) maps its patterns to rust-sdk. Writing a consumer? [doc/consuming.md](doc/consuming.md) covers reading a retained value safely, with a dynamic operating envelope as the worked example.
 
 ## What it does
 

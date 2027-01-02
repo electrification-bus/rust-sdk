@@ -4,6 +4,10 @@ All notable changes to `rust-sdk` are recorded here. Format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Added
+
+- `doc/consuming.md`: reading a retained value safely, with a dynamic operating envelope as the worked example. `PropertyView::value` is `None` both before a device's retained messages have arrived and after the broker has shown it holds none, and `Event::DeviceSynced` is what separates them; `Event::TreeComplete` is not, since it reports descriptions and never looks at a value. It matters most for `doe`, whose absence means no limit and whose fallback runs in the permissive direction. Its code compiles as a doctest.
+
 ## [0.2.1] - 2027-01-01
 
 ### Added
